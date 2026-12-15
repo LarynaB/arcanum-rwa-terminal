@@ -71,6 +71,17 @@
     <div class="card"><div class="kpi-label">Loading macro tokenization share...</div></div>
   </section>
 
+  <div class="card" style="margin-bottom:14px;">
+    <h2>
+      <span>Cross-Asset RWA Dislocation &amp; Weekend Gap Scanner (All 6 Assets)</span>
+      <span style="display:flex;gap:8px;align-items:center;">
+        <button id="scan-matrix-btn" class="action" style="margin-left:0;" onclick="loadMatrix()">Scan All 6 RWAs</button>
+        <button id="copy-matrix-btn" class="tab" style="display:none;padding:6px 11px;font-size:12px;" onclick="copyMatrixBrief(this)">Copy 6-Asset Brief</button>
+      </span>
+    </h2>
+    <div id="matrix-wrap" style="color:var(--muted);font-size:12.5px;">Click <b>Scan All 6 RWAs</b> to rank NVDA, TSLA, SPY, QQQ, CRCL, and Gold side by side on widest cross-issuer bps dislocation, off-hours price discovery, weekend gap %, and Solana DEX depth.</div>
+  </div>
+
   <div class="bar-row" id="asset-bar">
     <button class="tab active" onclick="loadAsset('nvidia', this)">NVIDIA (NVDA)</button>
     <button class="tab" onclick="loadAsset('tesla', this)">Tesla (TSLA)</button>
@@ -523,6 +534,68 @@ async function loadAllIssuers() {
     wrap.textContent = 'Error loading issuers: ' + e.message;
     btn.disabled = false;
     btn.textContent = 'Retry Load All Issuers';
+  }
+}
+
+let lastMatrix = null;
+
+async function loadMatrix() {
+  const btn = document.getElementById('scan-matrix-btn');
+  const wrap = document.getElementById('matrix-wrap');
+  btn.textContent = 'Scanning 6 RWAs...';
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/rwa/matrix');
+    const d = await r.json();
+    if (!d.ok) {
+      showAuthBanner(d.error || 'CoinGecko Analyst key required for /rwas endpoints');
+      btn.textContent = 'Retry Scan All 6 RWAs';
+      btn.disabled = false;
+      return;
+    }
+    lastMatrix = d;
+    const rows = d.rows || [];
+    btn.textContent = `Scanned ${rows.length} RWAs ✓`;
+    btn.disabled = false;
+    document.getElementById('copy-matrix-btn').style.display = 'inline-block';
+    wrap.innerHTML = `<table>
+      <thead><tr><th>Asset</th><th class="num">Price</th><th class="num">Max Spread</th><th class="num">NYSE Closed %</th><th class="num">Last Weekend</th><th class="num">Solana Liq</th><th class="num">Solana Vol %</th></tr></thead>
+      <tbody>${rows.map(x => {
+        const wk = x.last_weekend_pct === null ? '—' : `<span style="color:${x.last_weekend_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${x.last_weekend_pct >= 0 ? '+' : ''}${x.last_weekend_pct}%</span>`;
+        const alertCls = Math.abs(x.max_gap_bps) >= 50 ? 'b-alert' : 'b-ok';
+        return `<tr style="cursor:pointer;" onclick="loadAsset('${x.id}')" title="Click to inspect ${x.label}">
+          <td><b>${x.label}</b> <span style="color:var(--muted);font-size:11px;">(${x.issuer_count} tokens)</span></td>
+          <td class="num">${fmtPx(x.price_usd)}</td>
+          <td class="num"><span class="badge ${alertCls}">${x.max_gap_bps >= 0 ? '+' : ''}${x.max_gap_bps} bps</span></td>
+          <td class="num">${x.closed_market_pct}%</td>
+          <td class="num">${wk}</td>
+          <td class="num">${fmtUsd(x.solana_liq_usd)} <span style="color:var(--muted);font-size:11px;">(${x.solana_pools})</span></td>
+          <td class="num"><span class="badge b-sol">${x.solana_vol_share_pct}%</span></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>`;
+  } catch (e) {
+    wrap.textContent = 'Error scanning RWAs: ' + e.message;
+    btn.textContent = 'Retry Scan All 6 RWAs';
+    btn.disabled = false;
+  }
+}
+
+function copyMatrixBrief(btn) {
+  if (!lastMatrix || !(lastMatrix.rows || []).length) return;
+  const lines = ['📊 Solana Tokenized RWA Cross-Asset Scanner (Live):'];
+  lastMatrix.rows.forEach(x => {
+    const wk = x.last_weekend_pct === null ? 'n/a' : `${x.last_weekend_pct >= 0 ? '+' : ''}${x.last_weekend_pct}%`;
+    lines.push(`• ${x.label}: max spread ${x.max_gap_bps >= 0 ? '+' : ''}${x.max_gap_bps} bps | ${x.closed_market_pct}% off-hours | wknd ${wk} | Sol liq ${fmtUsd(x.solana_liq_usd)}`);
+  });
+  lines.push('Data powered by @coingecko_api · Built on @solana');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(lines.join('\n')).catch(() => {});
+  }
+  if (btn) {
+    const orig = btn.textContent;
+    btn.textContent = 'Copied 6-Asset Brief ✓';
+    setTimeout(() => { btn.textContent = orig; }, 2200);
   }
 }
 

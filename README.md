@@ -27,6 +27,7 @@ The underlying CoinGecko `/rwas/*`, `/coins/*`, and `/onchain/networks/solana/*`
 3. **Buy/Sell USD pressure bar:** Aggregates live Solana DEX trade flow into a real-time green/red USD pressure bar above the trade tape.
 4. **Liquidity-ranked primary mint:** Probes Solana DEX pools across Solana-minted issuers and selects the primary Solana mint by highest total pool liquidity rather than first-listed order.
 5. **Shareable Brief:** One-click deterministic X/newsletter brief summarizing live price, off-hours discovery %, weekend gap, widest issuer spread, and Solana depth.
+6. **Cross-Asset RWA Dislocation & Weekend Gap Scanner (`/api/rwa/matrix`):** On-demand 6-asset comparison table ranking NVDA, TSLA, SPY, QQQ, CRCL, and Gold side by side on widest cross-issuer bps dislocation, off-hours discovery %, last weekend gap %, and Solana DEX liquidity/volume share (with 1-click 6-asset brief export).
 
 ---
 

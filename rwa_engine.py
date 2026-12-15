@@ -556,3 +556,49 @@ async def fetch_rwa_asset_detail(asset_id: str = "nvidia") -> Dict[str, Any]:
         "venues": venues[:20],
         "api_calls": api_calls,
     }
+
+
+async def fetch_all_assets_matrix() -> Dict[str, Any]:
+    """Cross-asset scanner comparing all 6 RWAs on bps dislocation, weekend gap, and Solana depth."""
+    cred = _load_cg_cred()
+    if not cred:
+        return {"ok": False, "error": "CoinGecko Analyst key required for /rwas endpoints", "code": 401, "rows": []}
+    sem = asyncio.Semaphore(2)
+
+    async def _scan_one(meta: Dict[str, str]) -> Optional[Dict[str, Any]]:
+        async with sem:
+            d = await fetch_rwa_asset_detail(meta["id"])
+            if not d.get("ok"):
+                return None
+            a = d.get("asset") or {}
+            iss = d.get("issuers") or []
+            sp = d.get("session_split") or {}
+            wks = d.get("weekend_windows") or []
+            pools = d.get("solana_pools") or []
+            venues = d.get("venues") or []
+            gaps = [x["gap_bps"] for x in iss if x.get("gap_bps") is not None]
+            max_gap = max(gaps, key=lambda v: abs(v)) if gaps else 0.0
+            sol_liq = sum(_safe_float(p.get("liquidity_usd")) for p in pools)
+            tot_v = sum(_safe_float(v.get("volume_usd")) for v in venues)
+            sol_v = sum(_safe_float(v.get("volume_usd")) for v in venues if v.get("is_solana"))
+            sol_share = round((sol_v / tot_v) * 100.0, 1) if tot_v > 0 else 0.0
+            return {
+                "id": meta["id"],
+                "label": meta["label"],
+                "price_usd": a.get("aggregated_price_usd", 0.0),
+                "change_24h_pct": a.get("change_24h_pct", 0.0),
+                "mcap_usd": a.get("aggregated_mcap_usd", 0.0),
+                "issuer_count": a.get("issuer_count", 0),
+                "max_gap_bps": round(max_gap, 1),
+                "dislocation_count": a.get("dislocation_count", 0),
+                "closed_market_pct": sp.get("closed_market_pct", 0.0),
+                "last_weekend_pct": wks[0]["move_pct"] if wks else None,
+                "solana_pools": len(pools),
+                "solana_liq_usd": round(sol_liq, 2),
+                "solana_vol_share_pct": sol_share,
+            }
+
+    results = await asyncio.gather(*[_scan_one(m) for m in SUPPORTED_ASSETS])
+    rows = [r for r in results if r]
+    rows.sort(key=lambda r: abs(r["max_gap_bps"]), reverse=True)
+    return {"ok": True, "count": len(rows), "rows": rows, "scanned_at": _utc_now()}

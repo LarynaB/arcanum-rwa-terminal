@@ -13,6 +13,7 @@ import uvicorn
 
 from rwa_engine import (
     SUPPORTED_ASSETS,
+    fetch_all_assets_matrix,
     fetch_all_issuers,
     fetch_rwa_asset_detail,
     fetch_rwa_overview,
@@ -75,6 +76,11 @@ async def api_trades(mint: str) -> Dict[str, Any]:
 @app.get("/api/rwa/issuers")
 async def api_issuers() -> Dict[str, Any]:
     return await _cached_call("issuers", CACHE_TTL_SEC, fetch_all_issuers)
+
+
+@app.get("/api/rwa/matrix")
+async def api_matrix() -> Dict[str, Any]:
+    return await _cached_call("matrix", 120.0, fetch_all_assets_matrix)
 
 
 @app.get("/health")
