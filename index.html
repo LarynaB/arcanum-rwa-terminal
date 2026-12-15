@@ -514,15 +514,21 @@ function toggleLiveTrades() {
   }
   btn.classList.add('active');
   btn.textContent = '● LIVE 5s: ON';
-  liveTimer = setInterval(async () => {
+  const pollOnce = async () => {
     const mint = lastAsset?.holder_stats?.mint;
     if (!mint || document.hidden) return;
     try {
       const r = await fetch('/api/rwa/trades/' + encodeURIComponent(mint));
       const d = await r.json();
-      if (d.ok && d.trades) renderTrades(d.trades);
+      if (d.ok && d.trades) {
+        renderTrades(d.trades);
+        const ts = (d.scanned_at || new Date().toISOString()).slice(11, 19);
+        document.getElementById('trade-count').textContent = `${d.trades.length} trades · synced ${ts} UTC`;
+      }
     } catch {}
-  }, 5000);
+  };
+  pollOnce();
+  liveTimer = setInterval(pollOnce, 5000);
 }
 
 function renderVenues() {
