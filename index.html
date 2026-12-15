@@ -47,6 +47,10 @@
   .trace-chip { font-family:var(--mono); font-size:11px; padding:3px 8px; border-radius:6px; background:var(--card2); border:1px solid var(--border); color:var(--muted); }
   footer { margin-top:24px; text-align:center; color:var(--muted); font-size:12px; }
   footer a { color:var(--cg); font-weight:700; text-decoration:none; }
+  .matrix-row { cursor:pointer; transition:background 0.15s ease; }
+  .matrix-row:hover { background:rgba(56,189,248,0.10); }
+  #toast-box { position:fixed; bottom:20px; right:20px; z-index:999; padding:10px 16px; border-radius:10px; background:#0f1b33; border:1px solid rgba(56,189,248,0.55); color:#e2e8f0; font-size:12.5px; font-weight:600; box-shadow:0 10px 28px rgba(0,0,0,0.45); opacity:0; transform:translateY(8px); pointer-events:none; transition:opacity 0.2s ease, transform 0.2s ease; }
+  #toast-box.show { opacity:1; transform:translateY(0); }
   @media (max-width:960px) { .macro-grid, .grid-2 { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -191,6 +195,7 @@
   <footer>
     Not financial advice. Data may be delayed. Powered by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>.
   </footer>
+  <div id="toast-box"></div>
 </div>
 <script>
 let lastAsset = null;
@@ -611,13 +616,13 @@ async function loadMatrix() {
     btn.textContent = `Scanned ${rows.length} RWAs ✓`;
     btn.disabled = false;
     document.getElementById('copy-matrix-btn').style.display = 'inline-block';
-    wrap.innerHTML = `<table>
+    wrap.innerHTML = `<div style="font-size:11.5px;color:var(--cyan);margin-bottom:8px;">Tip: Click any asset row below to switch the Tokenized RWA display ↘</div><table>
       <thead><tr><th>Asset</th><th class="num">Price</th><th class="num">Max Spread</th><th class="num">NYSE Closed %</th><th class="num">Last Weekend</th><th class="num">Solana Liq</th><th class="num">Solana Vol %</th></tr></thead>
       <tbody>${rows.map(x => {
         const wk = x.last_weekend_pct === null ? '—' : `<span style="color:${x.last_weekend_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${x.last_weekend_pct >= 0 ? '+' : ''}${x.last_weekend_pct}%</span>`;
         const alertCls = Math.abs(x.max_gap_bps) >= 50 ? 'b-alert' : 'b-ok';
-        return `<tr style="cursor:pointer;" onclick="loadAsset('${x.id}')" title="Click to inspect ${x.label}">
-          <td><b>${x.label}</b> <span style="color:var(--muted);font-size:11px;">(${x.issuer_count} tokens)</span></td>
+        return `<tr class="matrix-row" onclick="selectFromMatrix('${x.id}', '${x.label}')" title="Click to switch Tokenized RWA display to ${x.label}">
+          <td><b>${x.label}</b> <span style="color:var(--cyan);font-size:11px;">↗</span> <span style="color:var(--muted);font-size:11px;">(${x.issuer_count} tokens)</span></td>
           <td class="num">${fmtPx(x.price_usd)}</td>
           <td class="num"><span class="badge ${alertCls}">${x.max_gap_bps >= 0 ? '+' : ''}${x.max_gap_bps} bps</span></td>
           <td class="num">${x.closed_market_pct}%</td>
@@ -632,6 +637,22 @@ async function loadMatrix() {
     btn.textContent = 'Retry Scan All 6 RWAs';
     btn.disabled = false;
   }
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast-box');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+async function selectFromMatrix(id, label) {
+  const matchBtn = Array.from(document.querySelectorAll('#asset-bar .tab')).find(b => (b.getAttribute('onclick') || '').includes(`'${id}'`));
+  await loadAsset(id, matchBtn || null);
+  showToast(`Switched Tokenized RWA display → ${label}`);
 }
 
 function copyMatrixBrief(btn) {
