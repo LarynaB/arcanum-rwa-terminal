@@ -11,15 +11,26 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 import uvicorn
 
-from rwa_engine import (
-    SUPPORTED_ASSETS,
-    fetch_all_assets_matrix,
-    fetch_all_issuers,
-    fetch_rwa_asset_detail,
-    fetch_rwa_overview,
-    fetch_solana_trades,
-    weekend_gap_scorecard,
-)
+try:
+    from rwa_engine import (
+        SUPPORTED_ASSETS,
+        fetch_all_assets_matrix,
+        fetch_all_issuers,
+        fetch_rwa_asset_detail,
+        fetch_rwa_overview,
+        fetch_solana_trades,
+        weekend_gap_scorecard,
+    )
+except ImportError:
+    from .rwa_engine import (
+        SUPPORTED_ASSETS,
+        fetch_all_assets_matrix,
+        fetch_all_issuers,
+        fetch_rwa_asset_detail,
+        fetch_rwa_overview,
+        fetch_solana_trades,
+        weekend_gap_scorecard,
+    )
 
 app = FastAPI(title="Arcanum RWA Spread & Weekend Gap Terminal", version="1.0.0")
 INDEX_PATH = Path(__file__).resolve().parent / "index.html"
