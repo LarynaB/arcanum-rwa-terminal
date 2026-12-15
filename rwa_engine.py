@@ -29,9 +29,9 @@ BENCHMARKS: Dict[str, Dict[str, Any]] = {
 SUPPORTED_ASSETS: List[Dict[str, str]] = [
     {"id": "nvidia", "label": "NVIDIA (NVDA)", "kind": "equity"},
     {"id": "tesla", "label": "Tesla (TSLA)", "kind": "equity"},
-    {"id": "sp500", "label": "S&P 500 (SPY)", "kind": "etf"},
-    {"id": "nasdaq-100", "label": "Nasdaq 100 (QQQ)", "kind": "etf"},
-    {"id": "circle", "label": "Circle (CRCL)", "kind": "equity"},
+    {"id": "spdr-s-p-500-etf-trust", "label": "S&P 500 (SPY)", "kind": "etf"},
+    {"id": "invesco-qqq-trust-series-1", "label": "Nasdaq 100 (QQQ)", "kind": "etf"},
+    {"id": "circle-internet-group", "label": "Circle (CRCL)", "kind": "equity"},
     {"id": "gold", "label": "Gold (XAU)", "kind": "commodity"},
 ]
 

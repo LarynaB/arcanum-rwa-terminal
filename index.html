@@ -85,9 +85,9 @@
   <div class="bar-row" id="asset-bar">
     <button class="tab active" onclick="loadAsset('nvidia', this)">NVIDIA (NVDA)</button>
     <button class="tab" onclick="loadAsset('tesla', this)">Tesla (TSLA)</button>
-    <button class="tab" onclick="loadAsset('sp500', this)">S&amp;P 500 (SPY)</button>
-    <button class="tab" onclick="loadAsset('nasdaq-100', this)">Nasdaq 100 (QQQ)</button>
-    <button class="tab" onclick="loadAsset('circle', this)">Circle (CRCL)</button>
+    <button class="tab" onclick="loadAsset('spdr-s-p-500-etf-trust', this)">S&amp;P 500 (SPY)</button>
+    <button class="tab" onclick="loadAsset('invesco-qqq-trust-series-1', this)">Nasdaq 100 (QQQ)</button>
+    <button class="tab" onclick="loadAsset('circle-internet-group', this)">Circle (CRCL)</button>
     <button class="tab" onclick="loadAsset('gold', this)">Gold (XAU)</button>
     <button class="action" id="copy-brief-btn" onclick="copyShareBrief(this)">Copy Shareable Brief</button>
     <button class="action" style="margin-left:0;" onclick="exportJson()">Export Research JSON</button>
@@ -329,11 +329,12 @@ async function loadAsset(id, btn) {
   }
   const r = await fetch('/api/rwa/asset/' + encodeURIComponent(id));
   const d = await r.json();
-  lastAsset = d;
   if (!d.ok) {
     showAuthBanner(d.error || 'CoinGecko Analyst key required for /rwas endpoints');
     return;
   }
+  showAuthBanner('');
+  lastAsset = d;
   const a = d.asset || {};
   document.getElementById('hero-name').textContent = a.name || id;
   document.getElementById('hero-sub').textContent = `Tokenized RWA · ${a.issuer_count} tokens`;
