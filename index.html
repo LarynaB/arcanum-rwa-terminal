@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arcanum RWA Spread &amp; Weekend Gap Terminal — Solana Tokenized Stocks</title>
+<style>
+  :root {
+    --bg:#060a12; --card:#0d1424; --card2:#121c31; --border:#1e2d4a;
+    --text:#e6edf8; --muted:#8ea2c2; --cyan:#38bdf8; --green:#34d399;
+    --amber:#fbbf24; --red:#fb7185; --cg:#8dc63f;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:13.5px; line-height:1.5; }
+  .wrap { max-width:1360px; margin:0 auto; padding:20px 24px 40px; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid var(--border); padding-bottom:14px; margin-bottom:18px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:24px; letter-spacing:-0.02em; }
+  h1 span { color:var(--cyan); }
+  .sub { margin:4px 0 0; color:var(--muted); font-size:13px; }
+  .pill { font-family:var(--mono); font-size:11.5px; padding:4px 10px; border-radius:999px; background:var(--card); border:1px solid var(--border); color:var(--muted); white-space:nowrap; }
+  .pill b { color:var(--green); }
+  .macro-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:18px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
+  .kpi-label { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+  .kpi-val { font-family:var(--mono); font-size:24px; font-weight:800; color:#fff; margin:4px 0; }
+  .kpi-sub { font-size:12px; color:var(--muted); }
+  .bar-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:16px; }
+  button.tab { background:var(--card); color:var(--muted); border:1px solid var(--border); border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; font-size:13px; }
+  button.tab.active { background:rgba(56,189,248,.16); color:var(--cyan); border-color:var(--cyan); }
+  button.action { margin-left:auto; background:var(--card2); color:var(--green); border:1px solid rgba(52,211,153,.4); border-radius:8px; padding:7px 12px; font-family:var(--mono); font-size:12px; cursor:pointer; }
+  .grid-2 { display:grid; grid-template-columns:1.25fr 1fr; gap:14px; margin-bottom:14px; }
+  h2 { margin:0 0 10px; font-size:15px; color:var(--cyan); display:flex; justify-content:space-between; align-items:center; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { text-align:left; padding:8px 8px; border-bottom:1px solid var(--border); }
+  th { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
+  .num { text-align:right; font-family:var(--mono); }
+  .badge { display:inline-block; padding:2px 7px; border-radius:999px; font-family:var(--mono); font-size:11px; font-weight:700; }
+  .b-sol { background:rgba(52,211,153,.14); color:var(--green); border:1px solid rgba(52,211,153,.35); }
+  .b-alert { background:rgba(251,113,133,.16); color:var(--red); border:1px solid rgba(251,113,133,.4); }
+  .b-ok { background:rgba(56,189,248,.14); color:var(--cyan); border:1px solid rgba(56,189,248,.35); }
+  .split-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
+  .split-box { background:var(--card2); border:1px solid var(--border); border-radius:8px; padding:10px; text-align:center; }
+  .split-box b { display:block; font-family:var(--mono); font-size:18px; margin-top:2px; }
+  .trace-list { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .trace-chip { font-family:var(--mono); font-size:11px; padding:3px 8px; border-radius:6px; background:var(--card2); border:1px solid var(--border); color:var(--muted); }
+  footer { margin-top:24px; text-align:center; color:var(--muted); font-size:12px; }
+  footer a { color:var(--cg); font-weight:700; text-decoration:none; }
+  @media (max-width:960px) { .macro-grid, .grid-2 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>Arcanum <span>RWA Spread &amp; Weekend Gap Terminal</span></h1>
+      <p class="sub">Tokenized stocks, ETFs &amp; gold on Solana — macro tokenization share, cross-issuer bps dislocations, Solana DEX liquidity, and closed-market price discovery.</p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span class="pill">Track: <b>Analytics, Data &amp; Media</b></span>
+      <span class="pill" id="ts-pill">UTC —</span>
+    </div>
+  </div>
+
+  <section class="macro-grid" id="macro-grid">
+    <div class="card"><div class="kpi-label">Loading macro tokenization share...</div></div>
+    <div class="card"><div class="kpi-label">Loading macro tokenization share...</div></div>
+    <div class="card"><div class="kpi-label">Loading macro tokenization share...</div></div>
+  </section>
+
+  <div class="bar-row" id="asset-bar">
+    <button class="tab active" onclick="loadAsset('nvidia', this)">NVIDIA (NVDA)</button>
+    <button class="tab" onclick="loadAsset('tesla', this)">Tesla (TSLA)</button>
+    <button class="tab" onclick="loadAsset('sp500', this)">S&amp;P 500 (SPY)</button>
+    <button class="tab" onclick="loadAsset('nasdaq-100', this)">Nasdaq 100 (QQQ)</button>
+    <button class="tab" onclick="loadAsset('circle', this)">Circle (CRCL)</button>
+    <button class="tab" onclick="loadAsset('gold', this)">Gold (XAU)</button>
+    <button class="action" id="copy-brief-btn" onclick="copyShareBrief(this)">Copy Shareable Brief</button>
+    <button class="action" style="margin-left:0;" onclick="exportJson()">Export Research JSON</button>
+  </div>
+
+  <div class="card" style="margin-bottom:14px;" id="asset-hero">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
+      <div>
+        <div class="kpi-label" id="hero-sub">Tokenized Asset</div>
+        <div style="font-size:24px;font-weight:800;color:#fff;" id="hero-name">—</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-family:var(--mono);font-size:24px;font-weight:800;color:#fff;" id="hero-px">—</div>
+        <div style="font-family:var(--mono);font-size:12px;" id="hero-chg">—</div>
+      </div>
+    </div>
+    <div class="macro-grid" style="margin-bottom:14px;">
+      <div style="background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;"><div class="kpi-label">Tokenized Market Cap</div><div style="font-family:var(--mono);font-size:20px;font-weight:800;margin-top:3px;" id="hero-mc">—</div></div>
+      <div style="background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;"><div class="kpi-label">24h Volume</div><div style="font-family:var(--mono);font-size:20px;font-weight:800;margin-top:3px;" id="hero-vol">—</div></div>
+      <div style="background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;"><div class="kpi-label">Tokens on Solana</div><div style="font-size:13px;color:var(--green);font-weight:700;margin-top:5px;" id="hero-sol">—</div></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-weight:700;color:var(--cyan);">History, all issuers combined</span>
+      <div style="display:flex;gap:6px;" id="range-bar">
+        <button class="tab" style="padding:4px 10px;font-size:11.5px;" onclick="setRange(30, this)">30D</button>
+        <button class="tab active" style="padding:4px 10px;font-size:11.5px;" onclick="setRange(90, this)">90D</button>
+        <button class="tab" style="padding:4px 10px;font-size:11.5px;" onclick="setRange(365, this)">1Y</button>
+        <button class="tab" style="padding:4px 10px;font-size:11.5px;" onclick="setRange(9999, this)">Max</button>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-bottom:0;">
+      <div id="hist-price-chart"></div>
+      <div id="hist-mcap-chart"></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2><span>Market Cap by Issuer &amp; Spread Matrix</span><span id="agg-badge" class="pill">—</span></h2>
+      <table>
+        <thead><tr><th>Issuer / Token</th><th style="width:28%;">Market Cap Bar</th><th class="num">Price</th><th class="num">Spread</th><th class="num">MCap</th><th>Chain</th></tr></thead>
+        <tbody id="issuer-rows"><tr><td colspan="6" style="color:var(--muted)">Loading issuers...</td></tr></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2><span>Closed-Market &amp; Weekend Price Discovery (30d Hourly)</span><span id="closed-badge" class="pill">—</span></h2>
+      <div class="split-grid" id="split-grid"></div>
+      <div id="session-chart"></div>
+      <div id="weekend-table" style="margin-top:8px;"></div>
+      <div style="margin-top:12px;" id="holder-box"></div>
+      <h2 style="margin-top:14px;"><span>Recent Solana RWA Trades</span><span style="display:flex;gap:6px;align-items:center;"><button id="live-btn" class="tab" style="padding:3px 9px;font-size:11px;" onclick="toggleLiveTrades()">● LIVE 5s: OFF</button><span id="trade-count" class="pill">—</span></span></h2>
+      <div id="pressure-bar" style="margin-bottom:8px;"></div>
+      <table>
+        <thead><tr><th>Side</th><th class="num">Size (USD)</th><th class="num">Time (UTC)</th><th class="num">TX</th></tr></thead>
+        <tbody id="trade-rows"><tr><td colspan="4" style="color:var(--muted)">Loading trades...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2><span>Solana DEX Pools</span><span id="pool-count" class="pill">—</span></h2>
+      <table>
+        <thead><tr><th>Pool</th><th>DEX</th><th class="num">Liquidity</th><th class="num">24h Vol</th><th class="num">Buys / Sells</th><th class="num">24h</th></tr></thead>
+        <tbody id="pool-rows"><tr><td colspan="6" style="color:var(--muted)">Loading Solana pools...</td></tr></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2><span>Every Market for Every Issuer</span><span id="venue-count" class="pill">—</span></h2>
+      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;" id="venue-tabs">
+        <button class="tab active" style="padding:4px 10px;font-size:11.5px;" onclick="setVenueFilter('all', this)">All (Solana first)</button>
+        <button class="tab" style="padding:4px 10px;font-size:11.5px;" onclick="setVenueFilter('solana', this)">Solana</button>
+        <button class="tab" style="padding:4px 10px;font-size:11.5px;" onclick="setVenueFilter('cex', this)">CEX</button>
+        <button class="tab" style="padding:4px 10px;font-size:11.5px;" onclick="setVenueFilter('other_dex', this)">Other DEX</button>
+      </div>
+      <table>
+        <thead><tr><th>Venue</th><th>Pair</th><th class="num">Price</th><th class="num">24h Vol</th><th class="num">Spread</th></tr></thead>
+        <tbody id="venue-rows"><tr><td colspan="5" style="color:var(--muted)">Loading venues...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px;">
+    <h2><span>Issuers by Tokenized Market Cap (On-Demand)</span><button id="load-issuers-btn" class="action" style="margin-left:0;" onclick="loadAllIssuers()">Load All RWA Issuers</button></h2>
+    <div id="all-issuers-wrap" style="color:var(--muted);font-size:12.5px;">Click "Load All RWA Issuers" to rank all issuers via <code>/rwas/issuers/list</code> + <code>/rwas/issuers/{id}</code> (loaded on demand to save API calls).</div>
+  </div>
+
+  <div class="card">
+    <h2><span>CoinGecko API X-Ray (Live Server-Side Provenance)</span><span class="pill">Key kept server-side</span></h2>
+    <div class="trace-list" id="trace-list"></div>
+  </div>
+
+  <footer>
+    Data powered by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> · Built for CoinGecko API × Superteam Solana "Long Tail" Hackathon (Analytics, Data &amp; Media)
+  </footer>
+</div>
+<script>
+let lastAsset = null;
+let histDays = 90;
+let venueFilter = 'all';
+let liveTimer = null;
+const fmtPx = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtUsd = (n) => {
+  if (!n && n !== 0) return '—';
+  if (n >= 1e12) return '$' + (n / 1e12).toFixed(2) + 'T';
+  if (n >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return '$' + (n / 1e3).toFixed(1) + 'K';
+  return '$' + Number(n).toFixed(2);
+};
+
+async function loadOverview() {
+  const r = await fetch('/api/rwa/overview');
+  const d = await r.json();
+  document.getElementById('ts-pill').textContent = 'UTC ' + (d.scanned_at || '').slice(11, 19);
+  const gPts = d.gold_history_mcap || [];
+  let goldSvg = '';
+  if (gPts.length >= 2) {
+    const lo = Math.min(...gPts), hi = Math.max(...gPts), span = (hi - lo) || 1;
+    const W = 340, H = 68;
+    const coords = gPts.map((v, i) => `${((i / (gPts.length - 1)) * W).toFixed(1)},${(H - 4 - ((v - lo) / span) * (H - 10)).toFixed(1)}`);
+    const area = `0,${H} ${coords.join(' ')} ${W},${H}`;
+    goldSvg = `<div style="margin:10px 0 8px;">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:3px;"><span>Tokenized gold market cap history</span><b style="color:var(--green)">${fmtUsd(gPts[gPts.length - 1])}</b></div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:68px;display:block;"><defs><linearGradient id="gfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#34d399" stop-opacity="0.35"/><stop offset="100%" stop-color="#34d399" stop-opacity="0.02"/></linearGradient></defs><polygon fill="url(#gfill)" points="${area}"/><polyline fill="none" stroke="#34d399" stroke-width="2" points="${coords.join(' ')}"/></svg>
+    </div>`;
+  }
+  document.getElementById('macro-grid').innerHTML = (d.shares || []).map(s => {
+    const oneIn = s.onchain_usd > 0 ? Math.round(s.benchmark_usd / s.onchain_usd).toLocaleString('en-US') : '—';
+    const pctStr = s.share_pct >= 0.01 ? s.share_pct.toFixed(2) + '%' : s.share_pct.toFixed(4) + '%';
+    return `<div class="card">
+      <div class="kpi-label">${s.title}</div>
+      <div class="kpi-val" style="color:var(--green);font-size:32px;margin:6px 0 4px;">${pctStr}</div>
+      <div class="kpi-sub" style="color:var(--text);margin-bottom:8px;"><b>${fmtUsd(s.onchain_usd)}</b> tokenized of <b>${fmtUsd(s.benchmark_usd)}</b>, about 1 in every ${oneIn} dollars.</div>
+      ${s.slug === 'gold' ? goldSvg : ''}
+      <div style="font-size:11.5px;color:var(--muted);border-top:1px solid var(--border);padding-top:8px;margin-top:6px;"><b>BENCHMARK:</b> ${s.benchmark_note}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderDualHistory() {
+  if (!lastAsset) return;
+  const draw = (elId, label, pts, fmtFn) => {
+    const el = document.getElementById(elId);
+    if (!pts || pts.length < 2) { el.innerHTML = `<div style="color:var(--muted);font-size:12px;">No ${label} history.</div>`; return; }
+    const sliced = histDays >= 9999 ? pts : pts.slice(-histDays);
+    const vals = sliced.map(p => p[1]);
+    const lo = Math.min(...vals), hi = Math.max(...vals), span = (hi - lo) || 1;
+    const chg = vals[0] > 0 ? ((vals[vals.length - 1] - vals[0]) / vals[0]) * 100 : 0;
+    const col = chg >= 0 ? '#34d399' : '#fb7185';
+    const W = 520, H = 120;
+    const coords = sliced.map((p, i) => `${((i / (sliced.length - 1)) * W).toFixed(1)},${(H - 12 - ((p[1] - lo) / span) * (H - 24)).toFixed(1)}`);
+    const area = `0,${H} ${coords.join(' ')} ${W},${H}`;
+    const gid = elId + '_g';
+    el.innerHTML = `<div style="background:#080e1c;border:1px solid var(--border);border-radius:8px;padding:8px 10px;">
+      <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:4px;"><span style="color:var(--muted)">${label} · ${histDays >= 9999 ? 'Max' : histDays + 'D'}</span><b style="color:${col};font-family:var(--mono)">${chg >= 0 ? '+' : ''}${chg.toFixed(1)}%</b></div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:120px;display:block;"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${col}" stop-opacity="0.32"/><stop offset="100%" stop-color="${col}" stop-opacity="0.02"/></linearGradient></defs><polygon fill="url(#${gid})" points="${area}"/><polyline fill="none" stroke="${col}" stroke-width="2" points="${coords.join(' ')}"/><text x="4" y="14" fill="#8ea2c2" font-size="10" font-family="monospace">${fmtFn(hi)}</text><text x="4" y="${H - 4}" fill="#8ea2c2" font-size="10" font-family="monospace">${fmtFn(lo)}</text></svg>
+    </div>`;
+  };
+  draw('hist-price-chart', 'Price', lastAsset.history_prices || [], fmtPx);
+  draw('hist-mcap-chart', 'Market Cap', lastAsset.history_mcaps || [], fmtUsd);
+}
+
+function setRange(days, btn) {
+  histDays = days;
+  if (btn) {
+    document.querySelectorAll('#range-bar .tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  renderDualHistory();
+}
+
+async function loadAsset(id, btn) {
+  if (btn) {
+    document.querySelectorAll('#asset-bar .tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  const r = await fetch('/api/rwa/asset/' + encodeURIComponent(id));
+  const d = await r.json();
+  lastAsset = d;
+  if (!d.ok) return;
+  const a = d.asset || {};
+  document.getElementById('hero-name').textContent = a.name || id;
+  document.getElementById('hero-sub').textContent = `Tokenized RWA · ${a.issuer_count} tokens`;
+  document.getElementById('hero-px').textContent = fmtPx(a.aggregated_price_usd);
+  const hc = document.getElementById('hero-chg');
+  hc.textContent = `${(a.change_24h_pct || 0) >= 0 ? '+' : ''}${a.change_24h_pct || 0}% 24h`;
+  hc.style.color = (a.change_24h_pct || 0) >= 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('hero-mc').textContent = fmtUsd(a.aggregated_mcap_usd);
+  document.getElementById('hero-vol').textContent = fmtUsd(a.aggregated_volume_usd);
+  const solIss = (d.issuers || []).filter(x => x.solana_mint).map(x => x.symbol);
+  document.getElementById('hero-sol').textContent = solIss.length ? `${solIss.length} on Solana: ${solIss.slice(0, 4).join(', ')}` : 'No Solana mint';
+  renderDualHistory();
+
+  const maxMc = Math.max(1, ...(d.issuers || []).map(x => x.market_cap_usd || 0));
+  document.getElementById('agg-badge').textContent = `Agg: ${fmtPx(a.aggregated_price_usd)} · top ${Math.min(12, (d.issuers || []).length)} of ${a.issuer_count}`;
+  document.getElementById('issuer-rows').innerHTML = (d.issuers || []).slice(0, 12).map(x => {
+    const gapHtml = x.gap_bps === null ? '—' : `<span class="badge ${x.dislocation_alert ? 'b-alert' : 'b-ok'}">${x.gap_bps >= 0 ? '+' : ''}${Number(x.gap_bps).toFixed(1)} bps</span>`;
+    const barPct = Math.max(3, Math.round(((x.market_cap_usd || 0) / maxMc) * 100));
+    return `<tr>
+      <td><b>${x.name}</b> <span style="color:var(--muted)">(${x.symbol})</span><br><span style="font-size:11px;color:var(--muted)">${x.issuer}</span></td>
+      <td><div style="height:8px;background:#080e1c;border-radius:99px;overflow:hidden;border:1px solid var(--border);"><div style="height:100%;width:${barPct}%;background:linear-gradient(90deg,var(--cyan),var(--green));border-radius:99px;"></div></div></td>
+      <td class="num">${fmtPx(x.price_usd)}</td>
+      <td class="num">${gapHtml}</td>
+      <td class="num">${fmtUsd(x.market_cap_usd)}</td>
+      <td>${x.solana_mint ? '<span class="badge b-sol">Solana</span>' : '<span style="color:var(--muted)">EVM/Other</span>'}</td>
+    </tr>`;
+  }).join('');
+
+  const sp = d.session_split || {};
+  document.getElementById('closed-badge').textContent = `${sp.closed_market_pct ?? 0}% while NYSE closed`;
+  document.getElementById('split-grid').innerHTML = `
+    <div class="split-box"><span class="kpi-label">NYSE Open</span><b style="color:var(--cyan)">${sp.nyse_open_pct ?? 0}%</b><span style="font-size:10.5px;color:var(--muted)">${sp.avg_hr_open ?? 0}%/hr avg</span></div>
+    <div class="split-box"><span class="kpi-label">Weeknight</span><b style="color:var(--amber)">${sp.weeknight_pct ?? 0}%</b><span style="font-size:10.5px;color:var(--muted)">${sp.avg_hr_weeknight ?? 0}%/hr avg</span></div>
+    <div class="split-box"><span class="kpi-label">Weekend</span><b style="color:var(--green)">${sp.weekend_pct ?? 0}%</b><span style="font-size:10.5px;color:var(--muted)">${sp.avg_hr_weekend ?? 0}%/hr avg</span></div>
+  `;
+
+  const pts = d.chart_series || [];
+  if (pts.length >= 2) {
+    const vals = pts.map(p => p.price);
+    const lo = Math.min(...vals), hi = Math.max(...vals), span = (hi - lo) || 1;
+    const W = 500, H = 115, padL = 52;
+    const bw = (W - padL - 6) / pts.length;
+    const bands = pts.map((p, i) => {
+      if (p.session === 'nyse_open') return '';
+      const fill = p.session === 'weekend' ? 'rgba(167,139,250,0.22)' : 'rgba(56,189,248,0.08)';
+      return `<rect x="${(padL + i * bw).toFixed(1)}" y="4" width="${(bw + 0.6).toFixed(1)}" height="${H - 8}" fill="${fill}"/>`;
+    }).join('');
+    const poly = pts.map((p, i) => `${(padL + (i / (pts.length - 1)) * (W - padL - 6)).toFixed(1)},${(H - 12 - ((p.price - lo) / span) * (H - 24)).toFixed(1)}`).join(' ');
+    document.getElementById('session-chart').innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:115px;background:#080e1c;border:1px solid var(--border);border-radius:8px;">${bands}<text x="5" y="16" fill="#8ea2c2" font-size="10" font-family="monospace">${fmtPx(hi)}</text><text x="5" y="${H - 6}" fill="#8ea2c2" font-size="10" font-family="monospace">${fmtPx(lo)}</text><polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${poly}"/></svg>
+      <div style="display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:4px;"><span>■ Dark: NYSE Open</span><span style="color:#38bdf8">■ Subtle: Weeknight</span><span style="color:#a78bfa">■ Violet: Weekend</span></div>`;
+  }
+  const wks = d.weekend_windows || [];
+  document.getElementById('weekend-table').innerHTML = wks.length
+    ? `<table><thead><tr><th>Recent Weekend Closed</th><th class="num">From</th><th class="num">To</th><th class="num">Move</th></tr></thead><tbody>${wks.map(w => `<tr><td style="font-size:11.5px;">${w.window}</td><td class="num">${fmtPx(w.from_usd)}</td><td class="num">${fmtPx(w.to_usd)}</td><td class="num" style="color:${w.move_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${w.move_pct >= 0 ? '+' : ''}${w.move_pct}%</td></tr>`).join('')}</tbody></table>`
+    : '';
+
+  const hs = d.holder_stats || {};
+  const hb = document.getElementById('holder-box');
+  if (hs.mint) {
+    const t10 = hs.top_10_pct || 0, m11 = hs.mid_11_20_pct || 0, m21 = hs.mid_21_40_pct || 0, rst = hs.rest_pct || Math.max(0, 100 - t10 - m11 - m21);
+    hb.innerHTML = `
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+        <span><b>Holders:</b> ${Number(hs.holder_count || 0).toLocaleString('en-US')}</span>
+        <span><b>Top-10:</b> ${t10}%</span>
+        <span><b>GT Score:</b> <span style="color:var(--green)">${hs.gt_score ?? 0}/100</span></span>
+      </div>
+      <div style="display:flex;height:8px;border-radius:99px;overflow:hidden;background:#080e1c;border:1px solid var(--border);margin-bottom:5px;">
+        <div style="width:${t10}%;background:#a78bfa;" title="Top 10: ${t10}%"></div>
+        <div style="width:${m11}%;background:#38bdf8;" title="11-20: ${m11}%"></div>
+        <div style="width:${m21}%;background:#34d399;" title="21-40: ${m21}%"></div>
+        <div style="width:${rst}%;background:#475569;" title="Rest: ${rst.toFixed(1)}%"></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);">Top 10: ${t10}% · 11–20: ${m11}% · 21–40: ${m21}% · Rest: ${rst.toFixed(1)}% · Mint auth: ${hs.mint_authority ? 'Yes' : 'No'} · Freeze auth: ${hs.freeze_authority ? 'Yes' : 'No'}</div>
+    `;
+  } else {
+    hb.innerHTML = '<div style="font-size:12px;color:var(--muted);">No Solana mint returned for this asset.</div>';
+  }
+
+  renderTrades(d.recent_trades || []);
+
+  const pools = d.solana_pools || [];
+  const totLiq = pools.reduce((s, p) => s + (p.liquidity_usd || 0), 0);
+  const totVol = pools.reduce((s, p) => s + (p.volume_24h_usd || 0), 0);
+  document.getElementById('pool-count').textContent = `${pools.length} pools · ${fmtUsd(totLiq)} liq · ${fmtUsd(totVol)} vol`;
+  document.getElementById('pool-rows').innerHTML = pools.length
+    ? pools.map(p => `<tr>
+        <td><b>${p.name}</b></td>
+        <td style="color:var(--muted)">${p.dex || 'Solana DEX'}</td>
+        <td class="num">${fmtUsd(p.liquidity_usd)}</td>
+        <td class="num">${fmtUsd(p.volume_24h_usd)}</td>
+        <td class="num"><span style="color:var(--green)">${(p.buys_24h || 0).toLocaleString()}</span> / <span style="color:var(--red)">${(p.sells_24h || 0).toLocaleString()}</span></td>
+        <td class="num" style="color:${p.change_24h_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${p.change_24h_pct >= 0 ? '+' : ''}${Number(p.change_24h_pct).toFixed(2)}%</td>
+      </tr>`).join('')
+    : '<tr><td colspan="6" style="color:var(--muted)">No Solana DEX pools returned.</td></tr>';
+
+  renderVenues();
+
+  document.getElementById('trace-list').innerHTML = (d.api_calls || []).map(c =>
+    `<span class="trace-chip">[${c.id}] ${c.label} · HTTP ${c.status} (${c.latency_ms}ms)</span>`
+  ).join('');
+}
+
+function renderTrades(trades) {
+  document.getElementById('trade-count').textContent = `${trades.length} trades`;
+  const buyUsd = trades.filter(t => t.kind === 'buy').reduce((s, t) => s + (t.volume_usd || 0), 0);
+  const sellUsd = trades.filter(t => t.kind !== 'buy').reduce((s, t) => s + (t.volume_usd || 0), 0);
+  const tot = (buyUsd + sellUsd) || 1;
+  const bPct = Math.round((buyUsd / tot) * 100);
+  document.getElementById('pressure-bar').innerHTML = `
+    <div style="display:flex;height:6px;border-radius:99px;overflow:hidden;background:#080e1c;margin-bottom:4px;">
+      <div style="width:${bPct}%;background:var(--green);"></div>
+      <div style="width:${100 - bPct}%;background:var(--red);"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;">
+      <span style="color:var(--green)">Buys ${fmtUsd(buyUsd)}</span>
+      <span style="color:var(--red)">Sells ${fmtUsd(sellUsd)}</span>
+    </div>`;
+  document.getElementById('trade-rows').innerHTML = trades.length
+    ? trades.slice(0, 7).map(t => {
+        const txShort = t.tx_hash ? `${t.tx_hash.slice(0, 4)}...${t.tx_hash.slice(-4)}` : '—';
+        return `<tr><td><span class="badge ${t.kind === 'buy' ? 'b-sol' : 'b-alert'}">${String(t.kind || 'swap').toUpperCase()}</span></td><td class="num">${fmtUsd(t.volume_usd)}</td><td class="num" style="color:var(--muted)">${String(t.ts || '').slice(11, 19) || '—'}</td><td class="num" style="font-family:var(--mono);font-size:11px;color:var(--cyan)">${txShort}</td></tr>`;
+      }).join('')
+    : '<tr><td colspan="4" style="color:var(--muted)">No recent Solana trades returned.</td></tr>';
+}
+
+function toggleLiveTrades() {
+  const btn = document.getElementById('live-btn');
+  if (liveTimer) {
+    clearInterval(liveTimer);
+    liveTimer = null;
+    btn.classList.remove('active');
+    btn.textContent = '● LIVE 5s: OFF';
+    return;
+  }
+  btn.classList.add('active');
+  btn.textContent = '● LIVE 5s: ON';
+  liveTimer = setInterval(async () => {
+    const mint = lastAsset?.holder_stats?.mint;
+    if (!mint || document.hidden) return;
+    try {
+      const r = await fetch('/api/rwa/trades/' + encodeURIComponent(mint));
+      const d = await r.json();
+      if (d.ok && d.trades) renderTrades(d.trades);
+    } catch {}
+  }, 5000);
+}
+
+function renderVenues() {
+  if (!lastAsset) return;
+  const allV = lastAsset.venues || [];
+  const filtered = venueFilter === 'all' ? allV : allV.filter(v => v.venue_type === venueFilter);
+  const solCount = allV.filter(v => v.is_solana).length;
+  document.getElementById('venue-count').textContent = `${solCount} Solana · ${allV.length} total`;
+  document.getElementById('venue-rows').innerHTML = filtered.slice(0, 10).map(v => `
+    <tr>
+      <td>${v.market} ${v.is_solana ? '<span class="badge b-sol">SOL</span>' : ''}</td>
+      <td style="font-family:var(--mono);font-size:12px;">${v.pair}</td>
+      <td class="num">${fmtPx(v.price_usd)}</td>
+      <td class="num">${fmtUsd(v.volume_usd)}</td>
+      <td class="num" style="color:var(--muted)">${v.spread_pct ? v.spread_pct.toFixed(2) + '%' : '—'}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="5" style="color:var(--muted)">No venues in this filter.</td></tr>';
+}
+
+function setVenueFilter(f, btn) {
+  venueFilter = f;
+  if (btn) {
+    document.querySelectorAll('#venue-tabs .tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  renderVenues();
+}
+
+async function loadAllIssuers() {
+  const btn = document.getElementById('load-issuers-btn');
+  const wrap = document.getElementById('all-issuers-wrap');
+  btn.textContent = 'Loading ~35 issuers...';
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/rwa/issuers');
+    const d = await r.json();
+    const rows = d.issuers || [];
+    const maxMc = Math.max(1, ...rows.map(x => x.market_cap_usd || 0));
+    btn.textContent = `Loaded ${rows.length} issuers ✓`;
+    wrap.innerHTML = `<table>
+      <thead><tr><th>#</th><th>Issuer</th><th style="width:28%;">Market Cap Share</th><th class="num">Market Cap</th><th class="num">24h Vol</th><th class="num">Assets</th><th class="num">On Solana</th></tr></thead>
+      <tbody>${rows.slice(0, 20).map((x, idx) => {
+        const pct = Math.max(3, Math.round((x.market_cap_usd / maxMc) * 100));
+        return `<tr>
+          <td class="num" style="color:var(--muted)">${idx + 1}</td>
+          <td><b>${x.name}</b></td>
+          <td><div style="height:8px;background:#080e1c;border-radius:99px;overflow:hidden;border:1px solid var(--border);"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--cyan),var(--green));border-radius:99px;"></div></div></td>
+          <td class="num">${fmtUsd(x.market_cap_usd)}</td>
+          <td class="num">${fmtUsd(x.volume_24h_usd)}</td>
+          <td class="num">${x.asset_count}</td>
+          <td class="num">${x.solana_count > 0 ? `<span class="badge b-sol">${x.solana_count} SOL</span>` : '<span style="color:var(--muted)">0</span>'}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>`;
+  } catch (e) {
+    wrap.textContent = 'Error loading issuers: ' + e.message;
+    btn.disabled = false;
+    btn.textContent = 'Retry Load All Issuers';
+  }
+}
+
+function copyShareBrief(btn) {
+  if (!lastAsset || !lastAsset.asset) return;
+  const a = lastAsset.asset;
+  const sp = lastAsset.session_split || {};
+  const hs = lastAsset.holder_stats || {};
+  const wks = lastAsset.weekend_windows || [];
+  const pools = lastAsset.solana_pools || [];
+  const issuers = lastAsset.issuers || [];
+  const maxGap = issuers.reduce((m, x) => (x.gap_bps !== null && Math.abs(x.gap_bps) > Math.abs(m) ? x.gap_bps : m), 0);
+  const totLiq = pools.reduce((s, p) => s + (p.liquidity_usd || 0), 0);
+  const lastWk = wks.length ? `${wks[0].move_pct >= 0 ? '+' : ''}${wks[0].move_pct}% (${wks[0].window})` : 'n/a';
+  const lines = [
+    `📊 ${a.name} Tokenized RWA Brief (Solana + Global)`,
+    `• Price: ${fmtPx(a.aggregated_price_usd)} (${(a.change_24h_pct || 0) >= 0 ? '+' : ''}${a.change_24h_pct || 0}% 24h) | MCap: ${fmtUsd(a.aggregated_mcap_usd)}`,
+    `• Off-hours discovery: ${sp.closed_market_pct ?? 0}% of 30d hourly moves occurred while NYSE was closed | Last weekend: ${lastWk}`,
+    `• Cross-issuer spread: ${issuers.length} tokens tracked, widest dislocation ${maxGap >= 0 ? '+' : ''}${Number(maxGap).toFixed(1)} bps`,
+    `• Solana depth: ${pools.length} DEX pools (${fmtUsd(totLiq)} liquidity)${hs.holders ? ` | ${Number(hs.holders).toLocaleString()} holders (Top-10: ${hs.top_10_pct}%)` : ''}`,
+    `Data powered by @coingecko_api · Built on @solana`
+  ];
+  const text = lines.join('\n');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => {});
+  }
+  if (btn) {
+    const orig = btn.textContent;
+    btn.textContent = 'Copied Brief ✓';
+    setTimeout(() => { btn.textContent = orig; }, 2200);
+  }
+}
+
+function exportJson() {
+  if (!lastAsset) return;
+  const blob = new Blob([JSON.stringify(lastAsset, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `arcanum-rwa-${lastAsset.asset?.id || 'report'}.json`;
+  a.click();
+}
+
+loadOverview();
+loadAsset('nvidia');
+</script>
+</body>
+</html>
