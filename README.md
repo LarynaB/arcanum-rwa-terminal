@@ -5,6 +5,22 @@ Not financial advice. Data may be delayed. Powered by [CoinGecko API](https://ww
 
 Arcanum RWA Spread & Weekend Gap Terminal is a live Solana tokenized-RWA analytics terminal built on Python 3.9+ / FastAPI. The base endpoint set follows CoinGecko's [Long Tail Builder Kit](https://docs.coingecko.com/) RWA analytics recipe (credited), extended with original cross-issuer spread analytics, weekend gap tracking, live trade pressure, liquidity-ranked mint selection, and one-click shareable briefs.
 
+## Quickstart (Launch Locally in 60 Seconds)
+
+Requires **Python 3.9+** and a **CoinGecko Analyst plan** (or higher) API credential for `/rwas/*` endpoints.
+
+```bash
+git clone https://github.com/LarynaB/arcanum-rwa-terminal.git
+cd arcanum-rwa-terminal
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# Edit .env and set COINGECKO_API_KEY=<your_analyst_key> (never commit .env)
+PORT=8020 python3 server.py
+# Open http://127.0.0.1:8020
+```
+
 ## Screenshots
 
 ### 1. Macro Tokenization Share, Unified Asset Hero & Dual Combined History
