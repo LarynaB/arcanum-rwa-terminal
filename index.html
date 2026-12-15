@@ -152,10 +152,12 @@
       <div style="margin-top:12px;" id="holder-box"></div>
       <h2 style="margin-top:14px;"><span>Recent Solana RWA Trades</span><span style="display:flex;gap:6px;align-items:center;"><button id="live-btn" class="tab" style="padding:3px 9px;font-size:11px;" onclick="toggleLiveTrades()">● LIVE 5s: OFF</button><span id="trade-count" class="pill">—</span></span></h2>
       <div id="pressure-bar" style="margin-bottom:8px;"></div>
+      <div style="max-height:290px;overflow-y:auto;">
       <table>
-        <thead><tr><th>Side</th><th class="num">Size (USD)</th><th class="num">Time (UTC)</th><th class="num">TX</th></tr></thead>
+        <thead><tr><th>Side</th><th class="num">Size (USD)</th><th class="num">Time (UTC)</th><th class="num">TX (Solscan)</th></tr></thead>
         <tbody id="trade-rows"><tr><td colspan="4" style="color:var(--muted)">Loading trades...</td></tr></tbody>
       </table>
+      </div>
     </div>
   </div>
 
@@ -535,9 +537,9 @@ function renderTrades(trades) {
       <span style="color:var(--red)">Sells ${fmtUsd(sellUsd)}</span>
     </div>`;
   document.getElementById('trade-rows').innerHTML = trades.length
-    ? trades.slice(0, 7).map(t => {
-        const txShort = t.tx_hash ? `${t.tx_hash.slice(0, 4)}...${t.tx_hash.slice(-4)}` : '—';
-        return `<tr><td><span class="badge ${t.kind === 'buy' ? 'b-sol' : 'b-alert'}">${String(t.kind || 'swap').toUpperCase()}</span></td><td class="num">${fmtUsd(t.volume_usd)}</td><td class="num" style="color:var(--muted)">${String(t.ts || '').slice(11, 19) || '—'}</td><td class="num" style="font-family:var(--mono);font-size:11px;color:var(--cyan)">${txShort}</td></tr>`;
+    ? trades.map(t => {
+        const txShort = t.tx_hash ? `<a href="https://solscan.io/tx/${t.tx_hash}" target="_blank" rel="noopener" style="color:var(--cyan);text-decoration:none;">${t.tx_hash.slice(0, 4)}...${t.tx_hash.slice(-4)} ↗</a>` : '—';
+        return `<tr><td><span class="badge ${t.kind === 'buy' ? 'b-sol' : 'b-alert'}">${String(t.kind || 'swap').toUpperCase()}</span></td><td class="num">${fmtUsd(t.volume_usd)}</td><td class="num" style="color:var(--muted)">${String(t.ts || '').slice(11, 19) || '—'}</td><td class="num" style="font-family:var(--mono);font-size:11px;">${txShort}</td></tr>`;
       }).join('')
     : '<tr><td colspan="4" style="color:var(--muted)">No recent Solana trades returned.</td></tr>';
 }
