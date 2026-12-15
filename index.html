@@ -51,6 +51,9 @@
   .matrix-row:hover { background:rgba(56,189,248,0.10); }
   #toast-box { position:fixed; bottom:20px; right:20px; z-index:999; padding:10px 16px; border-radius:10px; background:#0f1b33; border:1px solid rgba(56,189,248,0.55); color:#e2e8f0; font-size:12.5px; font-weight:600; box-shadow:0 10px 28px rgba(0,0,0,0.45); opacity:0; transform:translateY(8px); pointer-events:none; transition:opacity 0.2s ease, transform 0.2s ease; }
   #toast-box.show { opacity:1; transform:translateY(0); }
+  .dir-bar { position:sticky; top:0; z-index:50; display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 12px; margin-bottom:14px; border-radius:10px; background:rgba(11,18,32,0.92); backdrop-filter:blur(8px); border:1px solid var(--border); }
+  .dir-btn { background:var(--card2); color:var(--muted); border:1px solid var(--border); border-radius:7px; padding:4px 10px; font-size:11.5px; font-weight:600; cursor:pointer; transition:all 0.15s ease; }
+  .dir-btn:hover { color:#fff; border-color:var(--cyan); background:rgba(56,189,248,0.12); }
   @media (max-width:960px) { .macro-grid, .grid-2 { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -69,13 +72,26 @@
 
   <div id="auth-banner" style="display:none;margin-bottom:14px;padding:12px 16px;border-radius:10px;background:rgba(248,113,113,0.12);border:1px solid rgba(248,113,113,0.45);color:#fecaca;font-size:13px;font-weight:600;"></div>
 
+  <nav class="dir-bar" aria-label="Section Directory">
+    <span style="font-size:11px;color:var(--cyan);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-right:4px;">Jump to:</span>
+    <button class="dir-btn" onclick="jumpTo('macro-grid')">Macro Share</button>
+    <button class="dir-btn" onclick="jumpTo('sec-scanner')">6-RWA Scanner</button>
+    <button class="dir-btn" onclick="jumpTo('asset-hero')">Asset &amp; History</button>
+    <button class="dir-btn" onclick="jumpTo('sec-spreads')">Issuer Spreads</button>
+    <button class="dir-btn" onclick="jumpTo('sec-weekend')">Weekend Scorecard</button>
+    <button class="dir-btn" onclick="jumpTo('sec-trades')">Live Trades</button>
+    <button class="dir-btn" onclick="jumpTo('sec-pools')">DEX Pools &amp; Venues</button>
+    <button class="dir-btn" onclick="jumpTo('sec-issuers')">All Issuers</button>
+    <button class="dir-btn" onclick="jumpTo('sec-xray')">API X-Ray</button>
+  </nav>
+
   <section class="macro-grid" id="macro-grid">
     <div class="card"><div class="kpi-label">Loading macro tokenization share...</div></div>
     <div class="card"><div class="kpi-label">Loading macro tokenization share...</div></div>
     <div class="card"><div class="kpi-label">Loading macro tokenization share...</div></div>
   </section>
 
-  <div class="card" style="margin-bottom:14px;">
+  <div class="card" id="sec-scanner" style="margin-bottom:14px;">
     <h2>
       <span>Cross-Asset RWA Dislocation &amp; Weekend Gap Scanner (All 6 Assets)</span>
       <span style="display:flex;gap:8px;align-items:center;">
@@ -129,14 +145,14 @@
   </div>
 
   <div class="grid-2">
-    <div class="card">
+    <div class="card" id="sec-spreads">
       <h2><span>Market Cap by Issuer &amp; Spread Matrix</span><span id="agg-badge" class="pill">—</span></h2>
       <table>
         <thead><tr><th>Issuer / Token</th><th style="width:28%;">Market Cap Bar</th><th class="num">Price</th><th class="num">Spread</th><th class="num">MCap</th><th>Chain</th></tr></thead>
         <tbody id="issuer-rows"><tr><td colspan="6" style="color:var(--muted)">Loading issuers...</td></tr></tbody>
       </table>
     </div>
-    <div class="card">
+    <div class="card" id="sec-weekend">
       <h2><span>Closed-Market &amp; Weekend Price Discovery (30d Hourly)</span><span id="closed-badge" class="pill">—</span></h2>
       <div class="split-grid" id="split-grid"></div>
       <div id="session-chart"></div>
@@ -150,7 +166,7 @@
         <div id="scorecard-caption" style="font-size:11px;color:var(--muted);margin-top:6px;">Sample: last 8 weekends. Descriptive, not a prediction. Not financial advice.</div>
       </div>
       <div style="margin-top:12px;" id="holder-box"></div>
-      <h2 style="margin-top:14px;"><span>Recent Solana RWA Trades</span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><button id="live-btn" class="tab" style="padding:3px 9px;font-size:11px;" onclick="toggleLiveTrades()">● LIVE 5s: OFF</button><span id="live-ticker" class="pill" style="display:none;color:var(--green);border-color:rgba(52,211,153,0.4);"></span><span id="trade-count" class="pill">—</span></span></h2>
+      <h2 id="sec-trades" style="margin-top:14px;"><span>Recent Solana RWA Trades</span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><button id="live-btn" class="tab" style="padding:3px 9px;font-size:11px;" onclick="toggleLiveTrades()">● LIVE 5s: OFF</button><span id="live-ticker" class="pill" style="display:none;color:var(--green);border-color:rgba(52,211,153,0.4);"></span><span id="trade-count" class="pill">—</span></span></h2>
       <div id="pressure-bar" style="margin-bottom:8px;"></div>
       <div style="max-height:290px;overflow-y:auto;">
       <table>
@@ -161,7 +177,7 @@
     </div>
   </div>
 
-  <div class="grid-2">
+  <div class="grid-2" id="sec-pools">
     <div class="card">
       <h2><span>Solana DEX Pools</span><span id="pool-count" class="pill">—</span></h2>
       <table>
@@ -184,12 +200,12 @@
     </div>
   </div>
 
-  <div class="card" style="margin-bottom:14px;">
+  <div class="card" id="sec-issuers" style="margin-bottom:14px;">
     <h2><span>Issuers by Tokenized Market Cap (On-Demand)</span><button id="load-issuers-btn" class="action" style="margin-left:0;" onclick="loadAllIssuers()">Load All RWA Issuers</button></h2>
     <div id="all-issuers-wrap" style="color:var(--muted);font-size:12.5px;">Click "Load All RWA Issuers" to rank all issuers via <code>/rwas/issuers/list</code> + <code>/rwas/issuers/{id}</code> (loaded on demand to save API calls).</div>
   </div>
 
-  <div class="card">
+  <div class="card" id="sec-xray">
     <h2><span>CoinGecko API X-Ray (Live Server-Side Provenance)</span><span class="pill">Key kept server-side</span></h2>
     <div class="trace-list" id="trace-list"></div>
   </div>
@@ -691,6 +707,13 @@ async function loadMatrix() {
     btn.textContent = 'Retry Scan All 6 RWAs';
     btn.disabled = false;
   }
+}
+
+function jumpTo(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const y = el.getBoundingClientRect().top + window.scrollY - 58;
+  window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
 }
 
 let toastTimer = null;
