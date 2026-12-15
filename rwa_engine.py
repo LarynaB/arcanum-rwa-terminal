@@ -34,21 +34,29 @@ SUPPORTED_ASSETS: List[Dict[str, str]] = [
 
 
 def _load_cg_cred() -> str:
-    val = os.getenv("COINGECKO_ANALYSTPLAN_KEY", "").strip() or os.getenv("COINGECKO_API_KEY", "").strip()
+    val = os.getenv("COINGECKO_API_KEY", "").strip() or os.getenv("COINGECKO_ANALYSTPLAN_KEY", "").strip()
     if val:
         return val
-    for env_path in (
-        Path(__file__).resolve().parent / ".env",
-        Path(__file__).resolve().parents[2] / "secrets" / ".env",
-    ):
-        if env_path.exists():
-            for line in env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
-                s = line.strip()
-                if s.startswith("COINGECKO_ANALYSTPLAN_KEY=") or s.startswith("COINGECKO_API_KEY="):
-                    out = s.split("=", 1)[1].strip().strip('"').strip("'")
-                    if out:
-                        return out
+    env_path = Path(__file__).resolve().parent / ".env"
+    if env_path.exists():
+        for line in env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            s = line.strip()
+            if s.startswith("COINGECKO_API_KEY=") or s.startswith("COINGECKO_ANALYSTPLAN_KEY="):
+                out = s.split("=", 1)[1].strip().strip('"').strip("'")
+                if out:
+                    return out
     return ""
+
+
+def compute_spread_bps(item_price: float, agg_price: float) -> Tuple[Optional[float], bool]:
+    """Return (gap_bps, dislocation_alert) vs aggregated price; ignores >20% outliers."""
+    if agg_price <= 0 or item_price <= 0:
+        return None, False
+    pct_gap = ((item_price - agg_price) / agg_price) * 100.0
+    if abs(pct_gap) > 20.0:
+        return None, False
+    gap_bps = round(pct_gap * 100.0, 1)
+    return gap_bps, abs(gap_bps) >= 50.0
 
 
 def _safe_float(val: Any, default: float = 0.0) -> float:
@@ -112,13 +120,18 @@ async def _cg_get(
 async def fetch_rwa_overview() -> Dict[str, Any]:
     """Macro tokenization share: gold, equities, and money (stablecoins + treasuries)."""
     cred = _load_cg_cred()
-    headers = {"x-cg-pro-api-key": cred, "Accept": "application/json"} if cred else {"Accept": "application/json"}
+    if not cred:
+        return {"ok": False, "error": "CoinGecko Analyst key required for /rwas endpoints", "code": 401, "api_calls": []}
+    headers = {"x-cg-pro-api-key": cred, "Accept": "application/json"}
     api_calls: List[Dict[str, Any]] = []
 
     async with httpx.AsyncClient(timeout=15.0) as client:
-        _, cats = await _cg_get(client, headers, "c1", "Category market caps", "/coins/categories", api_calls)
-        _, gold_rwa = await _cg_get(client, headers, "c2", "Gold RWA live price", "/rwas/gold?tokenized_market_data=true", api_calls)
+        st_c, cats = await _cg_get(client, headers, "c1", "Category market caps", "/coins/categories", api_calls)
+        st_g, gold_rwa = await _cg_get(client, headers, "c2", "Gold RWA live price", "/rwas/gold?tokenized_market_data=true", api_calls)
         _, gold_hist = await _cg_get(client, headers, "c3", "Gold RWA market cap history", "/rwas/gold/market_chart?days=max", api_calls)
+
+    if st_c in (401, 403) or st_g in (401, 403):
+        return {"ok": False, "error": "CoinGecko Analyst key required for /rwas endpoints", "code": 401, "api_calls": api_calls}
 
     cat_map: Dict[str, Dict[str, Any]] = {}
     rwa_total_mc = 0.0
@@ -142,9 +155,9 @@ async def fetch_rwa_overview() -> Dict[str, Any]:
         step = max(1, len(raw_mc) // 80)
         gold_mc_pts = [round(_safe_float(pt[1]), 2) for pt in raw_mc[::step] if len(pt) >= 2 and _safe_float(pt[1]) > 0]
 
-    gold_px = _extract_usd(((gold_rwa or {}).get("tokenized_market_data") or {}).get("current_price"), 2650.0)
-    if gold_px <= 0:
-        gold_px = 2650.0
+    gold_px = _extract_usd(((gold_rwa or {}).get("tokenized_market_data") or {}).get("current_price"), 0.0)
+    if gold_px <= 0 or not cat_map:
+        return {"ok": False, "error": "CoinGecko Analyst key required for /rwas endpoints", "code": st_g or st_c, "api_calls": api_calls}
     above_ground_gold_usd = BENCHMARKS["gold_oz_above_ground"]["value"] * gold_px
 
     tok_gold_mc = cat_map.get("tokenized-gold", {}).get("market_cap", 0.0)
@@ -197,13 +210,17 @@ async def fetch_rwa_overview() -> Dict[str, Any]:
 async def fetch_solana_trades(mint: str) -> Dict[str, Any]:
     """Lightweight live-poll endpoint for latest Solana RWA DEX trades."""
     cred = _load_cg_cred()
-    headers = {"x-cg-pro-api-key": cred, "Accept": "application/json"} if cred else {"Accept": "application/json"}
+    if not cred:
+        return {"ok": False, "error": "CoinGecko Analyst key required for /rwas endpoints", "code": 401, "trades": []}
+    headers = {"x-cg-pro-api-key": cred, "Accept": "application/json"}
     api_calls: List[Dict[str, Any]] = []
     async with httpx.AsyncClient(timeout=12.0) as client:
-        _, tr_raw = await _cg_get(
+        st, tr_raw = await _cg_get(
             client, headers, "c_live", "Live Solana trades",
             f"/onchain/networks/solana/tokens/{mint}/trades?per_page=25", api_calls,
         )
+    if st in (401, 403):
+        return {"ok": False, "error": "CoinGecko Analyst key required for /rwas endpoints", "code": st, "trades": []}
     trades: List[Dict[str, Any]] = []
     for tr in ((tr_raw or {}).get("data") or [])[:15]:
         ta = tr.get("attributes") or {}
@@ -219,10 +236,14 @@ async def fetch_solana_trades(mint: str) -> Dict[str, Any]:
 async def fetch_all_issuers() -> Dict[str, Any]:
     """On-demand ranking of all RWA issuers by tokenized market cap (4 concurrent calls)."""
     cred = _load_cg_cred()
-    headers = {"x-cg-pro-api-key": cred, "Accept": "application/json"} if cred else {"Accept": "application/json"}
+    if not cred:
+        return {"ok": False, "error": "CoinGecko Analyst key required for /rwas endpoints", "code": 401, "issuers": [], "api_calls": []}
+    headers = {"x-cg-pro-api-key": cred, "Accept": "application/json"}
     api_calls: List[Dict[str, Any]] = []
     async with httpx.AsyncClient(timeout=15.0) as client:
         st, raw_list = await _cg_get(client, headers, "i0", "RWA issuers list", "/rwas/issuers/list", api_calls)
+        if st in (401, 403):
+            return {"ok": False, "error": "CoinGecko Analyst key required for /rwas endpoints", "code": st, "issuers": [], "api_calls": api_calls}
         if st != 200 or not isinstance(raw_list, list):
             return {"ok": False, "error": f"Failed to load issuers list (HTTP {st})", "issuers": [], "api_calls": api_calls}
 
@@ -266,7 +287,9 @@ async def fetch_rwa_asset_detail(asset_id: str = "nvidia") -> Dict[str, Any]:
     """Cross-issuer spread matrix, Solana DEX liquidity, holder concentration, and weekend gap analytics."""
     asset_id = (asset_id or "nvidia").strip().lower()
     cred = _load_cg_cred()
-    headers = {"x-cg-pro-api-key": cred, "Accept": "application/json"} if cred else {"Accept": "application/json"}
+    if not cred:
+        return {"ok": False, "error": "CoinGecko Analyst key required for /rwas endpoints", "code": 401, "api_calls": []}
+    headers = {"x-cg-pro-api-key": cred, "Accept": "application/json"}
     api_calls: List[Dict[str, Any]] = []
 
     async with httpx.AsyncClient(timeout=15.0) as client:
@@ -274,6 +297,8 @@ async def fetch_rwa_asset_detail(asset_id: str = "nvidia") -> Dict[str, Any]:
             client, headers, "c1", f"RWA asset {asset_id}",
             f"/rwas/{asset_id}?tokens=true&tokenized_market_data=true", api_calls,
         )
+        if st_rwa in (401, 403):
+            return {"ok": False, "error": "CoinGecko Analyst key required for /rwas endpoints", "code": st_rwa, "api_calls": api_calls}
         _, tickers_raw = await _cg_get(
             client, headers, "c2", f"RWA tickers {asset_id}",
             f"/rwas/{asset_id}/tickers?order=volume_desc", api_calls,
@@ -316,16 +341,7 @@ async def fetch_rwa_asset_detail(asset_id: str = "nvidia") -> Dict[str, Any]:
             vol = _safe_float(mkt.get("total_volume"))
             platforms = item.get("platforms") or {}
             sol_mint = platforms.get("solana") or None
-            if sol_mint and not primary_sol_mint:
-                primary_sol_mint = str(sol_mint)
-                primary_coin_id = cid
-            gap_bps: Optional[float] = None
-            dislocation = False
-            if agg_price > 0 and px > 0:
-                pct_gap = ((px - agg_price) / agg_price) * 100.0
-                if abs(pct_gap) <= 20.0:
-                    gap_bps = round(pct_gap * 100.0, 1)
-                    dislocation = abs(gap_bps) >= 50.0
+            gap_bps, dislocation = compute_spread_bps(px, agg_price)
             raw_iss = item.get("issuer")
             issuer_name = (
                 item.get("issuer_name")
@@ -346,6 +362,28 @@ async def fetch_rwa_asset_detail(asset_id: str = "nvidia") -> Dict[str, Any]:
                 "image": mkt.get("image") or "",
             })
         issuers.sort(key=lambda x: x["market_cap_usd"], reverse=True)
+
+        # Pick primary Solana mint by highest total Solana DEX pool liquidity
+        sol_candidates = [x for x in issuers if x.get("solana_mint")][:4]
+        best_p_raw: Any = None
+        best_liq = -1.0
+        if sol_candidates:
+            async def _probe_pools(cand: Dict[str, Any]) -> Tuple[Dict[str, Any], Any, float]:
+                m_addr = str(cand["solana_mint"])
+                _, raw = await _cg_get(
+                    client, headers, f"c4_{cand['symbol']}", f"Solana pools {cand['symbol']}",
+                    f"/onchain/networks/solana/tokens/{m_addr}/pools?include=base_token,quote_token,dex", api_calls,
+                )
+                tot = sum(_safe_float((p.get("attributes") or {}).get("reserve_in_usd")) for p in ((raw or {}).get("data") or []))
+                return cand, raw, tot
+
+            probed = await asyncio.gather(*[_probe_pools(c) for c in sol_candidates])
+            for cand, raw, tot in probed:
+                if tot > best_liq:
+                    best_liq = tot
+                    best_p_raw = raw
+                    primary_sol_mint = str(cand["solana_mint"])
+                    primary_coin_id = str(cand["id"])
         if not primary_coin_id and issuers:
             primary_coin_id = issuers[0]["id"]
 
@@ -354,10 +392,7 @@ async def fetch_rwa_asset_detail(asset_id: str = "nvidia") -> Dict[str, Any]:
         holder_stats: Dict[str, Any] = {}
         recent_trades: List[Dict[str, Any]] = []
         if primary_sol_mint:
-            _, p_raw = await _cg_get(
-                client, headers, "c4", "Solana RWA pools",
-                f"/onchain/networks/solana/tokens/{primary_sol_mint}/pools?include=base_token,quote_token,dex", api_calls,
-            )
+            p_raw = best_p_raw
             dex_map: Dict[str, str] = {}
             for inc in ((p_raw or {}).get("included") or []):
                 if inc.get("type") == "dex":
@@ -521,71 +556,3 @@ async def fetch_rwa_asset_detail(asset_id: str = "nvidia") -> Dict[str, Any]:
         "venues": venues[:20],
         "api_calls": api_calls,
     }
-
-
-async def fetch_solana_trades(mint: str) -> Dict[str, Any]:
-    """Lightweight live-poll endpoint for latest Solana RWA DEX trades."""
-    cred = _load_cg_cred()
-    headers = {"x-cg-pro-api-key": cred, "Accept": "application/json"} if cred else {"Accept": "application/json"}
-    api_calls: List[Dict[str, Any]] = []
-    async with httpx.AsyncClient(timeout=12.0) as client:
-        _, tr_raw = await _cg_get(
-            client, headers, "c_live", "Live Solana trades",
-            f"/onchain/networks/solana/tokens/{mint}/trades?per_page=25", api_calls,
-        )
-    trades: List[Dict[str, Any]] = []
-    for tr in ((tr_raw or {}).get("data") or [])[:15]:
-        ta = tr.get("attributes") or {}
-        trades.append({
-            "kind": ta.get("kind") or "swap",
-            "volume_usd": round(_safe_float(ta.get("volume_in_usd")), 2),
-            "ts": ta.get("block_timestamp") or "",
-            "tx_hash": ta.get("tx_hash") or "",
-        })
-    return {"ok": True, "mint": mint, "trades": trades, "scanned_at": _utc_now()}
-
-
-async def fetch_all_issuers() -> Dict[str, Any]:
-    """On-demand ranking of all RWA issuers by tokenized market cap (4 concurrent calls)."""
-    cred = _load_cg_cred()
-    headers = {"x-cg-pro-api-key": cred, "Accept": "application/json"} if cred else {"Accept": "application/json"}
-    api_calls: List[Dict[str, Any]] = []
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        st, raw_list = await _cg_get(client, headers, "i0", "RWA issuers list", "/rwas/issuers/list", api_calls)
-        if st != 200 or not isinstance(raw_list, list):
-            return {"ok": False, "error": f"Failed to load issuers list (HTTP {st})", "issuers": [], "api_calls": api_calls}
-
-        sem = asyncio.Semaphore(4)
-
-        async def _one(item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-            iid = str(item.get("id") or "")
-            if not iid:
-                return None
-            async with sem:
-                try:
-                    resp = await client.get(f"{PRO_API_ROOT}/rwas/issuers/{iid}", headers=headers)
-                    if resp.status_code != 200:
-                        return None
-                    d = resp.json()
-                    md = d.get("tokenized_market_data") or d.get("market_data") or {}
-                    mc = _extract_usd(d.get("market_cap") if d.get("market_cap") is not None else md.get("market_cap"))
-                    vol = _extract_usd(d.get("volume_24h") if d.get("volume_24h") is not None else md.get("total_volume"))
-                    chg = round(_safe_float(d.get("market_cap_change_24h") or md.get("market_cap_change_percentage_24h") or md.get("price_change_percentage_24h")), 2)
-                    toks = d.get("tokens") or []
-                    sol_cnt = sum(1 for t in toks if isinstance(t.get("platforms"), dict) and t["platforms"].get("solana"))
-                    return {
-                        "id": iid,
-                        "name": d.get("name") or item.get("name") or iid,
-                        "market_cap_usd": round(mc, 2),
-                        "volume_24h_usd": round(vol, 2),
-                        "change_24h_pct": chg,
-                        "asset_count": len(toks),
-                        "solana_count": sol_cnt,
-                    }
-                except Exception:
-                    return None
-
-        results = await asyncio.gather(*[_one(it) for it in raw_list[:40]])
-    rows = [r for r in results if r and r["market_cap_usd"] > 0]
-    rows.sort(key=lambda x: x["market_cap_usd"], reverse=True)
-    return {"ok": True, "count": len(rows), "issuers": rows, "scanned_at": _utc_now(), "api_calls": api_calls}

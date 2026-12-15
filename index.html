@@ -63,6 +63,8 @@
     </div>
   </div>
 
+  <div id="auth-banner" style="display:none;margin-bottom:14px;padding:12px 16px;border-radius:10px;background:rgba(248,113,113,0.12);border:1px solid rgba(248,113,113,0.45);color:#fecaca;font-size:13px;font-weight:600;"></div>
+
   <section class="macro-grid" id="macro-grid">
     <div class="card"><div class="kpi-label">Loading macro tokenization share...</div></div>
     <div class="card"><div class="kpi-label">Loading macro tokenization share...</div></div>
@@ -168,7 +170,7 @@
   </div>
 
   <footer>
-    Data powered by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> · Built for CoinGecko API × Superteam Solana "Long Tail" Hackathon (Analytics, Data &amp; Media)
+    Not financial advice. Data may be delayed. Powered by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>.
   </footer>
 </div>
 <script>
@@ -186,9 +188,26 @@ const fmtUsd = (n) => {
   return '$' + Number(n).toFixed(2);
 };
 
+function showAuthBanner(msg) {
+  const b = document.getElementById('auth-banner');
+  if (!b) return;
+  if (msg) {
+    b.textContent = msg;
+    b.style.display = 'block';
+  } else {
+    b.style.display = 'none';
+  }
+}
+
 async function loadOverview() {
   const r = await fetch('/api/rwa/overview');
   const d = await r.json();
+  if (!d.ok) {
+    showAuthBanner(d.error || 'CoinGecko Analyst key required for /rwas endpoints');
+    document.getElementById('macro-grid').innerHTML = '';
+    return;
+  }
+  showAuthBanner('');
   document.getElementById('ts-pill').textContent = 'UTC ' + (d.scanned_at || '').slice(11, 19);
   const gPts = d.gold_history_mcap || [];
   let goldSvg = '';
@@ -255,7 +274,10 @@ async function loadAsset(id, btn) {
   const r = await fetch('/api/rwa/asset/' + encodeURIComponent(id));
   const d = await r.json();
   lastAsset = d;
-  if (!d.ok) return;
+  if (!d.ok) {
+    showAuthBanner(d.error || 'CoinGecko Analyst key required for /rwas endpoints');
+    return;
+  }
   const a = d.asset || {};
   document.getElementById('hero-name').textContent = a.name || id;
   document.getElementById('hero-sub').textContent = `Tokenized RWA · ${a.issuer_count} tokens`;
@@ -370,7 +392,7 @@ async function loadAsset(id, btn) {
         <div style="width:${m21}%;background:#34d399;" title="21-40: ${m21}%"></div>
         <div style="width:${rst}%;background:#475569;" title="Rest: ${rst.toFixed(1)}%"></div>
       </div>
-      <div style="font-size:11px;color:var(--muted);">Top 10: ${t10}% · 11–20: ${m11}% · 21–40: ${m21}% · Rest: ${rst.toFixed(1)}% · Mint auth: ${hs.mint_authority ? 'Yes' : 'No'} · Freeze auth: ${hs.freeze_authority ? 'Yes' : 'No'}</div>
+      <div style="font-size:11px;color:var(--muted);">Top 10: ${t10}% · 11–20: ${m11}% · 21–40: ${m21}% · Rest: ${rst.toFixed(1)}% · <span style="border-bottom:1px dotted var(--muted);cursor:help;" title="Regulated RWA issuers typically retain SPL Mint and Freeze authority to mint against custody deposits and enforce compliance.">Mint auth: ${hs.mint_authority ? 'Yes' : 'No'} · Freeze auth: ${hs.freeze_authority ? 'Yes' : 'No'} ⓘ</span></div>
     `;
   } else {
     hb.innerHTML = '<div style="font-size:12px;color:var(--muted);">No Solana mint returned for this asset.</div>';
