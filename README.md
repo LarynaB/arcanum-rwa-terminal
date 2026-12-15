@@ -16,18 +16,21 @@ Arcanum RWA Spread & Weekend Gap Terminal is a live Solana tokenized-RWA analyti
 ### 3. Solana DEX Pools, Global Markets & On-Demand RWA Issuer Leaderboard
 ![Solana DEX Pools and Global Markets](docs/screenshots/03_pools_and_issuers.png)
 
+### 4. Weekend Gap vs Monday Open Scorecard (Original Feature)
+![Weekend Gap vs Monday Open Scorecard](docs/screenshots/04_weekend_scorecard.png)
+
 ---
 
 ## What's New vs the Builder Kit Recipe
 
 The underlying CoinGecko `/rwas/*`, `/coins/*`, and `/onchain/networks/solana/*` endpoint set follows CoinGecko's Builder Kit RWA analytics recipe (credited). On top of that foundation, this terminal adds:
 
-1. **bps cross-issuer spread + 50 bps dislocation alerts:** Computes live basis-point (`bps`) deviations for every issuer against the aggregated RWA price (filtering `>20%` outliers) and flags `>=50 bps` dislocations.
-2. **Weekend gap table:** Extracts each recent NYSE closed-weekend window (`From → To → Move %`) alongside the shaded 30-day hourly session chart.
-3. **Buy/Sell USD pressure bar:** Aggregates live Solana DEX trade flow into a real-time green/red USD pressure bar above the trade tape.
-4. **Liquidity-ranked primary mint:** Probes Solana DEX pools across Solana-minted issuers and selects the primary Solana mint by highest total pool liquidity rather than first-listed order.
-5. **Shareable Brief:** One-click deterministic X/newsletter brief summarizing live price, off-hours discovery %, weekend gap, widest issuer spread, and Solana depth.
-6. **Cross-Asset RWA Dislocation & Weekend Gap Scanner (`/api/rwa/matrix`):** On-demand 6-asset comparison table ranking NVDA, TSLA, SPY, QQQ, CRCL, and Gold side by side on widest cross-issuer bps dislocation, off-hours discovery %, last weekend gap %, and Solana DEX liquidity/volume share (with 1-click 6-asset brief export).
+1. **Weekend Gap vs Monday Open Scorecard (`/api/rwa/weekend-scorecard/{asset_id}`) — Headline Original Feature:** Answers *"does weekend price discovery on Solana hold 1 hour after Monday NYSE open?"* using DST-aware `America/New_York` session boundaries (`zoneinfo`), scoring each Solana issuer over the last 8 weekends (skipping any weekend with missing points, never faking data) and flagging the **Most reliable weekend signal** (minimum 4 scored weekends, otherwise `"not enough data"`).
+2. **bps cross-issuer spread + 50 bps dislocation alerts:** Computes live basis-point (`bps`) deviations for every issuer against the aggregated RWA price (filtering `>20%` outliers) and flags `>=50 bps` dislocations.
+3. **Weekend gap table:** Extracts each recent NYSE closed-weekend window (`From → To → Move %`) alongside the shaded 30-day hourly session chart.
+4. **Buy/Sell USD pressure bar:** Aggregates live Solana DEX trade flow into a real-time green/red USD pressure bar above the trade tape.
+5. **Liquidity-ranked primary mint:** Probes Solana DEX pools across Solana-minted issuers and selects the primary Solana mint by highest total pool liquidity rather than first-listed order.
+6. **Shareable Brief & Cross-Asset 6-RWA Scanner (`/api/rwa/matrix`):** One-click deterministic X/newsletter brief (including weekend hold rate) plus an on-demand 6-asset comparison table.
 
 ---
 

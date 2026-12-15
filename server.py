@@ -18,6 +18,7 @@ from rwa_engine import (
     fetch_rwa_asset_detail,
     fetch_rwa_overview,
     fetch_solana_trades,
+    weekend_gap_scorecard,
 )
 
 app = FastAPI(title="Arcanum RWA Spread & Weekend Gap Terminal", version="1.0.0")
@@ -81,6 +82,15 @@ async def api_issuers() -> Dict[str, Any]:
 @app.get("/api/rwa/matrix")
 async def api_matrix() -> Dict[str, Any]:
     return await _cached_call("matrix", 120.0, fetch_all_assets_matrix)
+
+
+@app.get("/api/rwa/weekend-scorecard/{asset_id}")
+async def api_weekend_scorecard(asset_id: str = "nvidia", weekends: int = 8) -> Dict[str, Any]:
+    clean_id = (asset_id or "").strip().lower()
+    if clean_id not in VALID_ASSET_IDS:
+        raise HTTPException(status_code=400, detail=f"Unsupported asset_id '{asset_id}'. Allowed: {sorted(VALID_ASSET_IDS)}")
+    wk = max(1, min(12, int(weekends)))
+    return await _cached_call(f"scorecard:{clean_id}:{wk}", CACHE_TTL_SEC, lambda: weekend_gap_scorecard(clean_id, wk))
 
 
 @app.get("/health")

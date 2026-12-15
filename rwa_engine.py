@@ -7,11 +7,14 @@ Data powered by CoinGecko API (server-side proxy; zero secrets in client code).
 import asyncio
 import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 import httpx
+
+NY_TZ = ZoneInfo("America/New_York")
 
 ATTRIBUTION = "Data powered by CoinGecko API"
 PRO_API_ROOT = "https://pro-api.coingecko.com/api/v3"
@@ -79,16 +82,85 @@ def _utc_now() -> str:
 
 
 def _classify_nyse_session(ts_ms: float) -> str:
-    """Tag hourly UTC timestamp as nyse_open, weeknight, or weekend."""
-    dt = datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc)
-    wd = dt.weekday()  # 0=Mon..6=Sun
-    if wd >= 5:
+    """Tag hourly UTC timestamp as nyse_open, weeknight, or weekend using America/New_York (DST-aware)."""
+    dt_ny = datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc).astimezone(NY_TZ)
+    if dt_ny.weekday() >= 5:
         return "weekend"
-    # NYSE regular hours ~14:30-21:00 UTC (standard) / 13:30-20:00 UTC (DST)
-    hour_utc = dt.hour + dt.minute / 60.0
-    if 14.0 <= hour_utc < 21.0:
+    hour_ny = dt_ny.hour + dt_ny.minute / 60.0
+    if 9.5 <= hour_ny < 16.0:
         return "nyse_open"
     return "weeknight"
+
+
+def score_weekend_series(pts: List[List[float]], max_weekends: int = 8) -> Dict[str, Any]:
+    """Evaluate whether weekend price discovery holds 1 hour after Monday NYSE open (America/New_York)."""
+    parsed: List[Tuple[datetime, float]] = []
+    for pt in pts:
+        if len(pt) >= 2:
+            ts_v = _safe_float(pt[0])
+            px_v = _safe_float(pt[1])
+            if ts_v > 0 and px_v > 0:
+                dt_ny = datetime.fromtimestamp(ts_v / 1000.0, tz=timezone.utc).astimezone(NY_TZ)
+                parsed.append((dt_ny, px_v))
+    parsed.sort(key=lambda x: x[0])
+
+    # Identify unique Friday dates present in the series
+    fridays = sorted({dt.date() for dt, _ in parsed if dt.weekday() == 4})
+    scored: List[Dict[str, Any]] = []
+    for fri_date in fridays:
+        mon_date = fri_date + timedelta(days=3)
+        fri_close_cutoff = datetime(fri_date.year, fri_date.month, fri_date.day, 16, 0, tzinfo=NY_TZ)
+        mon_open_dt = datetime(mon_date.year, mon_date.month, mon_date.day, 9, 30, tzinfo=NY_TZ)
+        mon_target_dt = datetime(mon_date.year, mon_date.month, mon_date.day, 10, 30, tzinfo=NY_TZ)
+
+        fri_pts = [
+            (dt, px) for dt, px in parsed
+            if dt.date() == fri_date and 13.0 <= (dt.hour + dt.minute / 60.0) <= 16.0
+        ]
+        wkd_pts = [(dt, px) for dt, px in parsed if fri_close_cutoff < dt < mon_open_dt]
+        mon_pts = [
+            (dt, px) for dt, px in parsed
+            if dt.date() == mon_date and 10.0 <= (dt.hour + dt.minute / 60.0) <= 11.5
+        ]
+        if not fri_pts or not wkd_pts or not mon_pts:
+            continue
+
+        fri_close = fri_pts[-1][1]
+        wkd_last = wkd_pts[-1][1]
+        mon_1h = min(mon_pts, key=lambda x: abs((x[0] - mon_target_dt).total_seconds()))[1]
+        if fri_close <= 0:
+            continue
+
+        wkd_bps = ((wkd_last - fri_close) / fri_close) * 10000.0
+        open_bps = ((mon_1h - fri_close) / fri_close) * 10000.0
+        held = (wkd_bps * open_bps > 0) and (abs(open_bps) >= 0.5 * abs(wkd_bps))
+        scored.append({
+            "friday": fri_date.isoformat(),
+            "weekend_move_bps": round(wkd_bps, 1),
+            "open_move_bps": round(open_bps, 1),
+            "held": held,
+        })
+
+    recent = scored[-max_weekends:] if max_weekends > 0 else scored
+    n = len(recent)
+    if n == 0:
+        return {
+            "weekends_scored": 0,
+            "held_count": 0,
+            "hold_rate_pct": None,
+            "avg_abs_weekend_bps": None,
+            "avg_abs_open_bps": None,
+            "sufficient_sample": False,
+        }
+    held_cnt = sum(1 for r in recent if r["held"])
+    return {
+        "weekends_scored": n,
+        "held_count": held_cnt,
+        "hold_rate_pct": round((held_cnt / n) * 100.0, 1),
+        "avg_abs_weekend_bps": round(sum(abs(r["weekend_move_bps"]) for r in recent) / n, 1),
+        "avg_abs_open_bps": round(sum(abs(r["open_move_bps"]) for r in recent) / n, 1),
+        "sufficient_sample": n >= 4,
+    }
 
 
 async def _cg_get(
@@ -602,3 +674,77 @@ async def fetch_all_assets_matrix() -> Dict[str, Any]:
     rows = [r for r in results if r]
     rows.sort(key=lambda r: abs(r["max_gap_bps"]), reverse=True)
     return {"ok": True, "count": len(rows), "rows": rows, "scanned_at": _utc_now()}
+
+
+async def weekend_gap_scorecard(asset_id: str = "nvidia", weekends: int = 8) -> Dict[str, Any]:
+    """Score whether weekend price discovery holds 1h after Monday NYSE open per Solana issuer."""
+    asset_id = (asset_id or "nvidia").strip().lower()
+    cred = _load_cg_cred()
+    if not cred:
+        return {"ok": False, "error": "CoinGecko Analyst key required for /rwas endpoints", "code": 401, "issuers": []}
+    headers = {"x-cg-pro-api-key": cred, "Accept": "application/json"}
+    api_calls: List[Dict[str, Any]] = []
+    days_req = min(90, max(30, weekends * 8))
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        st, rwa = await _cg_get(
+            client, headers, "sc0", f"RWA asset {asset_id}",
+            f"/rwas/{asset_id}?tokens=true&tokenized_market_data=true", api_calls,
+        )
+        if st in (401, 403):
+            return {"ok": False, "error": "CoinGecko Analyst key required for /rwas endpoints", "code": st, "issuers": []}
+        if st != 200 or not isinstance(rwa, dict):
+            return {"ok": False, "error": f"RWA asset '{asset_id}' not returned (HTTP {st})", "issuers": []}
+
+        sol_items = [
+            x for x in (rwa.get("tokens") or [])
+            if isinstance(x.get("platforms"), dict) and x["platforms"].get("solana") and x.get("id")
+        ][:6]
+
+        sem = asyncio.Semaphore(3)
+
+        async def _eval_issuer(item: Dict[str, Any]) -> Dict[str, Any]:
+            cid = str(item.get("id") or "")
+            raw_iss = item.get("issuer")
+            iss_name = (
+                item.get("issuer_name")
+                or (raw_iss.get("name") if isinstance(raw_iss, dict) else raw_iss)
+                or item.get("name")
+                or cid
+            )
+            async with sem:
+                _, ch = await _cg_get(
+                    client, headers, f"sc_{cid}", f"Hourly chart {cid}",
+                    f"/coins/{cid}/market_chart?vs_currency=usd&days={days_req}", api_calls,
+                )
+            pts = (ch or {}).get("prices") or []
+            stats = score_weekend_series(pts, max_weekends=weekends)
+            return {
+                "id": cid,
+                "issuer": str(iss_name),
+                "symbol": str(item.get("symbol") or "").upper(),
+                "solana_mint": str((item.get("platforms") or {}).get("solana") or ""),
+                "weekends_scored": stats["weekends_scored"],
+                "held_count": stats["held_count"],
+                "hold_rate_pct": stats["hold_rate_pct"],
+                "avg_abs_weekend_bps": stats["avg_abs_weekend_bps"],
+                "avg_abs_open_bps": stats["avg_abs_open_bps"],
+                "sufficient_sample": stats["sufficient_sample"],
+                "most_reliable": False,
+            }
+
+        rows = list(await asyncio.gather(*[_eval_issuer(it) for it in sol_items]))
+
+    eligible = [r for r in rows if r["sufficient_sample"] and r["hold_rate_pct"] is not None]
+    if eligible:
+        best = max(eligible, key=lambda r: (r["hold_rate_pct"], r["weekends_scored"]))
+        best["most_reliable"] = True
+    rows.sort(key=lambda r: (not r["sufficient_sample"], -(r["hold_rate_pct"] or -1.0)))
+    return {
+        "ok": True,
+        "asset_id": asset_id,
+        "weekends_requested": weekends,
+        "issuers": rows,
+        "scanned_at": _utc_now(),
+        "api_calls": api_calls,
+    }
