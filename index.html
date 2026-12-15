@@ -150,7 +150,7 @@
         <div id="scorecard-caption" style="font-size:11px;color:var(--muted);margin-top:6px;">Sample: last 8 weekends. Descriptive, not a prediction. Not financial advice.</div>
       </div>
       <div style="margin-top:12px;" id="holder-box"></div>
-      <h2 style="margin-top:14px;"><span>Recent Solana RWA Trades</span><span style="display:flex;gap:6px;align-items:center;"><button id="live-btn" class="tab" style="padding:3px 9px;font-size:11px;" onclick="toggleLiveTrades()">● LIVE 5s: OFF</button><span id="trade-count" class="pill">—</span></span></h2>
+      <h2 style="margin-top:14px;"><span>Recent Solana RWA Trades</span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><button id="live-btn" class="tab" style="padding:3px 9px;font-size:11px;" onclick="toggleLiveTrades()">● LIVE 5s: OFF</button><span id="live-ticker" class="pill" style="display:none;color:var(--green);border-color:rgba(52,211,153,0.4);"></span><span id="trade-count" class="pill">—</span></span></h2>
       <div id="pressure-bar" style="margin-bottom:8px;"></div>
       <div style="max-height:290px;overflow-y:auto;">
       <table>
@@ -544,20 +544,31 @@ function renderTrades(trades) {
     : '<tr><td colspan="4" style="color:var(--muted)">No recent Solana trades returned.</td></tr>';
 }
 
+let liveTickTimer = null;
+let liveCountdown = 5;
+
 function toggleLiveTrades() {
   const btn = document.getElementById('live-btn');
+  const ticker = document.getElementById('live-ticker');
   if (liveTimer) {
     clearInterval(liveTimer);
+    clearInterval(liveTickTimer);
     liveTimer = null;
+    liveTickTimer = null;
     btn.classList.remove('active');
     btn.textContent = '● LIVE 5s: OFF';
+    if (ticker) { ticker.style.display = 'none'; ticker.textContent = ''; }
+    showToast('Live 5s trade polling paused');
     return;
   }
   btn.classList.add('active');
   btn.textContent = '● LIVE 5s: ON';
+  if (ticker) { ticker.style.display = 'inline-block'; ticker.textContent = 'Running · syncing...'; }
+  showToast('Live 5s trade polling active — refreshing every 5s');
   const pollOnce = async () => {
     const mint = lastAsset?.holder_stats?.mint;
     if (!mint || document.hidden) return;
+    if (ticker) ticker.textContent = 'Running · syncing...';
     try {
       const r = await fetch('/api/rwa/trades/' + encodeURIComponent(mint));
       const d = await r.json();
@@ -567,9 +578,16 @@ function toggleLiveTrades() {
         document.getElementById('trade-count').textContent = `${d.trades.length} trades · synced ${ts} UTC`;
       }
     } catch {}
+    liveCountdown = 5;
+    if (ticker) ticker.textContent = `Running · next in ${liveCountdown}s`;
   };
   pollOnce();
   liveTimer = setInterval(pollOnce, 5000);
+  liveTickTimer = setInterval(() => {
+    if (!liveTimer || !ticker) return;
+    liveCountdown = liveCountdown > 1 ? liveCountdown - 1 : 5;
+    ticker.textContent = `Running · next in ${liveCountdown}s`;
+  }, 1000);
 }
 
 function renderVenues() {
