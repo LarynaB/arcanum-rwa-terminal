@@ -137,7 +137,7 @@ async def fetch_rwa_overview() -> Dict[str, Any]:
                 }
 
     gold_mc_pts: List[float] = []
-    raw_mc = (gold_hist or {}).get("market_caps") or (gold_hist or {}).get("prices") or []
+    raw_mc = (gold_hist or {}).get("tokenized_market_caps") or (gold_hist or {}).get("market_caps") or (gold_hist or {}).get("tokenized_prices") or (gold_hist or {}).get("prices") or []
     if raw_mc:
         step = max(1, len(raw_mc) // 80)
         gold_mc_pts = [round(_safe_float(pt[1]), 2) for pt in raw_mc[::step] if len(pt) >= 2 and _safe_float(pt[1]) > 0]
@@ -290,8 +290,8 @@ async def fetch_rwa_asset_detail(asset_id: str = "nvidia") -> Dict[str, Any]:
             client, headers, "c8", f"RWA combined history {asset_id}",
             f"/rwas/{asset_id}/market_chart?days=max&interval=daily", api_calls,
         )
-        hist_prices = [[pt[0], round(_safe_float(pt[1]), 4)] for pt in ((rwa_hist or {}).get("prices") or []) if len(pt) >= 2]
-        hist_mcaps = [[pt[0], round(_safe_float(pt[1]), 2)] for pt in ((rwa_hist or {}).get("market_caps") or []) if len(pt) >= 2]
+        hist_prices = [[pt[0], round(_safe_float(pt[1]), 4)] for pt in ((rwa_hist or {}).get("tokenized_prices") or (rwa_hist or {}).get("prices") or []) if len(pt) >= 2]
+        hist_mcaps = [[pt[0], round(_safe_float(pt[1]), 2)] for pt in ((rwa_hist or {}).get("tokenized_market_caps") or (rwa_hist or {}).get("market_caps") or []) if len(pt) >= 2]
         raw_issuers = rwa.get("tokens") or []
         coin_ids = [str(x.get("id")) for x in raw_issuers if x.get("id")][:25]
 
