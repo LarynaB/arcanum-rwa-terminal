@@ -221,11 +221,11 @@ async def fetch_rwa_overview() -> Dict[str, Any]:
                     "change_24h": round(_safe_float(c.get("market_cap_change_24h")), 2),
                 }
 
-    gold_mc_pts: List[float] = []
+    gold_mc_pts: List[List[float]] = []
     raw_mc = (gold_hist or {}).get("tokenized_market_caps") or (gold_hist or {}).get("market_caps") or (gold_hist or {}).get("tokenized_prices") or (gold_hist or {}).get("prices") or []
     if raw_mc:
         step = max(1, len(raw_mc) // 80)
-        gold_mc_pts = [round(_safe_float(pt[1]), 2) for pt in raw_mc[::step] if len(pt) >= 2 and _safe_float(pt[1]) > 0]
+        gold_mc_pts = [[_safe_float(pt[0]), round(_safe_float(pt[1]), 2)] for pt in raw_mc[::step] if len(pt) >= 2 and _safe_float(pt[1]) > 0]
 
     gold_px = _extract_usd(((gold_rwa or {}).get("tokenized_market_data") or {}).get("current_price"), 0.0)
     if gold_px <= 0 or not cat_map:

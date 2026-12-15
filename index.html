@@ -228,16 +228,53 @@ async function loadOverview() {
   }
   showAuthBanner('');
   document.getElementById('ts-pill').textContent = 'UTC ' + (d.scanned_at || '').slice(11, 19);
-  const gPts = d.gold_history_mcap || [];
+  const gRaw = d.gold_history_mcap || [];
   let goldSvg = '';
-  if (gPts.length >= 2) {
-    const lo = Math.min(...gPts), hi = Math.max(...gPts), span = (hi - lo) || 1;
-    const W = 340, H = 68;
-    const coords = gPts.map((v, i) => `${((i / (gPts.length - 1)) * W).toFixed(1)},${(H - 4 - ((v - lo) / span) * (H - 10)).toFixed(1)}`);
-    const area = `0,${H} ${coords.join(' ')} ${W},${H}`;
+  if (gRaw.length >= 2) {
+    const gPts = gRaw.map(p => Array.isArray(p) ? { ts: p[0], v: p[1] } : { ts: 0, v: p });
+    const vals = gPts.map(p => p.v);
+    const lo = Math.min(...vals), hi = Math.max(...vals), mid = (lo + hi) / 2, span = (hi - lo) || 1;
+    const W = 400, H = 112, padL = 52, padR = 8, padT = 12, padB = 20;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const xAt = i => padL + (i / (gPts.length - 1)) * plotW;
+    const yAt = v => padT + plotH - ((v - lo) / span) * plotH;
+    const coords = gPts.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.v).toFixed(1)}`);
+    const area = `${padL},${padT + plotH} ${coords.join(' ')} ${(padL + plotW).toFixed(1)},${padT + plotH}`;
+    const hiIdx = vals.indexOf(hi), loIdx = vals.indexOf(lo);
+    const firstV = vals[0], lastV = vals[vals.length - 1];
+    const fmtMY = ts => ts ? new Date(ts).toLocaleDateString('en-US', { month: 'short', year: '2-digit' }) : '';
+    const yrs = (gPts[0].ts && gPts[gPts.length - 1].ts) ? ((gPts[gPts.length - 1].ts - gPts[0].ts) / (365.25 * 86400000)).toFixed(1) : '';
+    const mult = firstV > 0 ? (lastV / firstV).toFixed(1) + 'x' : '';
+    const tickIdxs = [0, Math.floor(gPts.length * 0.33), Math.floor(gPts.length * 0.66), gPts.length - 1];
+    const xTicks = tickIdxs.map((idx, ti) => {
+      const anchor = ti === 0 ? 'start' : (ti === tickIdxs.length - 1 ? 'end' : 'middle');
+      return `<text x="${xAt(idx).toFixed(1)}" y="${H - 5}" text-anchor="${anchor}" fill="#8ea2c2" font-size="9" font-family="monospace">${fmtMY(gPts[idx].ts)}</text>`;
+    }).join('');
     goldSvg = `<div style="margin:10px 0 8px;">
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:3px;"><span>Tokenized gold market cap history</span><b style="color:var(--green)">${fmtUsd(gPts[gPts.length - 1])}</b></div>
-      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:68px;display:block;"><defs><linearGradient id="gfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#34d399" stop-opacity="0.35"/><stop offset="100%" stop-color="#34d399" stop-opacity="0.02"/></linearGradient></defs><polygon fill="url(#gfill)" points="${area}"/><polyline fill="none" stroke="#34d399" stroke-width="2" points="${coords.join(' ')}"/></svg>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);margin-bottom:4px;font-family:var(--mono);">
+        <span>Tokenized gold MCap · ${fmtMY(gPts[0].ts)} → ${fmtMY(gPts[gPts.length - 1].ts)}${yrs ? ` (${yrs}y)` : ''}</span>
+        <b style="color:var(--green)">${fmtUsd(lastV)}${mult ? ` (${mult})` : ''}</b>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:112px;background:#080e1c;border:1px solid var(--border);border-radius:8px;display:block;">
+        <defs><linearGradient id="gfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#34d399" stop-opacity="0.32"/><stop offset="100%" stop-color="#34d399" stop-opacity="0.02"/></linearGradient></defs>
+        <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="rgba(142,162,194,0.16)" stroke-dasharray="3,3"/>
+        <line x1="${padL}" y1="${(padT + plotH / 2).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH / 2).toFixed(1)}" stroke="rgba(142,162,194,0.16)" stroke-dasharray="3,3"/>
+        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="rgba(142,162,194,0.22)"/>
+        <polygon fill="url(#gfill)" points="${area}"/>
+        <polyline fill="none" stroke="#34d399" stroke-width="2" points="${coords.join(' ')}"/>
+        <circle cx="${xAt(hiIdx).toFixed(1)}" cy="${yAt(hi).toFixed(1)}" r="3" fill="#34d399"/>
+        <circle cx="${xAt(loIdx).toFixed(1)}" cy="${yAt(lo).toFixed(1)}" r="3" fill="#fbbf24"/>
+        <circle cx="${xAt(gPts.length - 1).toFixed(1)}" cy="${yAt(lastV).toFixed(1)}" r="3" fill="#38bdf8"/>
+        <text x="4" y="${padT + 4}" fill="#34d399" font-size="9" font-family="monospace">${fmtUsd(hi)}</text>
+        <text x="4" y="${(padT + plotH / 2 + 3).toFixed(1)}" fill="#8ea2c2" font-size="9" font-family="monospace">${fmtUsd(mid)}</text>
+        <text x="4" y="${padT + plotH + 2}" fill="#fbbf24" font-size="9" font-family="monospace">${fmtUsd(lo)}</text>
+        ${xTicks}
+      </svg>
+      <div style="display:flex;gap:10px;font-size:10.5px;color:var(--muted);margin-top:4px;">
+        <span style="color:#34d399">● Peak: ${fmtUsd(hi)}</span>
+        <span style="color:#fbbf24">● Low: ${fmtUsd(lo)}</span>
+        <span style="color:#38bdf8">● Latest: ${fmtUsd(lastV)}</span>
+      </div>
     </div>`;
   }
   document.getElementById('macro-grid').innerHTML = (d.shares || []).map(s => {
