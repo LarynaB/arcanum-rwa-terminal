@@ -785,8 +785,8 @@ async function loadWeekendScorecard(id) {
           ? '<span style="color:var(--muted)">—</span>'
           : `<div style="display:flex;align-items:center;gap:6px;"><div style="flex:1;height:7px;background:#080e1c;border-radius:99px;overflow:hidden;border:1px solid var(--border);"><div style="height:100%;width:${barW}%;background:${hr >= 50 ? 'var(--green)' : 'var(--amber)'};border-radius:99px;"></div></div><span style="font-family:var(--mono);font-size:11px;">${hr}%</span></div>`;
         const sig = !x.sufficient_sample
-          ? '<span style="color:var(--muted);font-size:11px;">not enough data</span>'
-          : (x.most_reliable ? '<span class="badge b-ok">Most reliable weekend signal</span>' : '<span style="color:var(--muted);font-size:11px;">Scored</span>');
+          ? '<span style="color:var(--muted);font-size:11px;white-space:nowrap;">not enough data</span>'
+          : (x.most_reliable ? '<span class="badge b-ok" style="white-space:nowrap;border-radius:6px;padding:3px 7px;">★ Most reliable</span>' : '<span style="color:var(--muted);font-size:11px;">Scored</span>');
         return `<tr>
           <td><b>${x.issuer}</b> <span style="color:var(--muted);font-size:11px;">(${x.symbol})</span></td>
           <td class="num">${x.weekends_scored}</td>
