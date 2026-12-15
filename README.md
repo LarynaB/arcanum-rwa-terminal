@@ -16,7 +16,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Edit .env and set COINGECKO_API_KEY=<your_analyst_key> (never commit .env)
+# Edit .env and set COINGECKO_ANALYSTPLAN_KEY=<your_analyst_key> (COINGECKO_API_KEY is also accepted as a fallback alias; never commit .env)
 PORT=8020 python3 server.py
 # Open http://127.0.0.1:8020
 ```
@@ -93,7 +93,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Edit .env and set COINGECKO_API_KEY=<your_analyst_key> (never commit .env)
+# Edit .env and set COINGECKO_ANALYSTPLAN_KEY=<your_analyst_key> (COINGECKO_API_KEY is also accepted as a fallback alias; never commit .env)
 PORT=8020 python3 server.py
 # Open http://127.0.0.1:8020
 ```
