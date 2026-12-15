@@ -295,18 +295,59 @@ async function loadAsset(id, btn) {
   const pts = d.chart_series || [];
   if (pts.length >= 2) {
     const vals = pts.map(p => p.price);
-    const lo = Math.min(...vals), hi = Math.max(...vals), span = (hi - lo) || 1;
-    const W = 500, H = 115, padL = 52;
-    const bw = (W - padL - 6) / pts.length;
+    const lo = Math.min(...vals), hi = Math.max(...vals), mid = (lo + hi) / 2, span = (hi - lo) || 1;
+    const W = 520, H = 152, padL = 56, padR = 10, padT = 14, padB = 24;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const xAt = i => padL + (i / (pts.length - 1)) * plotW;
+    const yAt = v => padT + plotH - ((v - lo) / span) * plotH;
+    const bw = plotW / pts.length;
     const bands = pts.map((p, i) => {
       if (p.session === 'nyse_open') return '';
       const fill = p.session === 'weekend' ? 'rgba(167,139,250,0.22)' : 'rgba(56,189,248,0.08)';
-      return `<rect x="${(padL + i * bw).toFixed(1)}" y="4" width="${(bw + 0.6).toFixed(1)}" height="${H - 8}" fill="${fill}"/>`;
+      return `<rect x="${(padL + i * bw).toFixed(1)}" y="${padT}" width="${(bw + 0.6).toFixed(1)}" height="${plotH}" fill="${fill}"/>`;
     }).join('');
-    const poly = pts.map((p, i) => `${(padL + (i / (pts.length - 1)) * (W - padL - 6)).toFixed(1)},${(H - 12 - ((p.price - lo) / span) * (H - 24)).toFixed(1)}`).join(' ');
+    const coords = pts.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.price).toFixed(1)}`);
+    const area = `${padL},${padT + plotH} ${coords.join(' ')} ${(padL + plotW).toFixed(1)},${padT + plotH}`;
+    const hiIdx = vals.indexOf(hi), loIdx = vals.indexOf(lo);
+    const firstPx = vals[0], lastPx = vals[vals.length - 1];
+    const netChg = firstPx ? ((lastPx - firstPx) / firstPx) * 100 : 0;
+    const fmtDate = ts => ts ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+    const tickIdxs = [0, Math.floor(pts.length * 0.25), Math.floor(pts.length * 0.5), Math.floor(pts.length * 0.75), pts.length - 1];
+    const xTicks = tickIdxs.map((idx, ti) => {
+      const anchor = ti === 0 ? 'start' : (ti === tickIdxs.length - 1 ? 'end' : 'middle');
+      const lbl = fmtDate(pts[idx].ts) || `D${Math.round((idx / (pts.length - 1)) * 30)}`;
+      return `<text x="${xAt(idx).toFixed(1)}" y="${H - 6}" text-anchor="${anchor}" fill="#8ea2c2" font-size="9.5" font-family="monospace">${lbl}</text>`;
+    }).join('');
+    const elapsedDays = (pts[0].ts && pts[pts.length - 1].ts) ? Math.max(1, Math.round((pts[pts.length - 1].ts - pts[0].ts) / 86400000)) : 30;
     document.getElementById('session-chart').innerHTML = `
-      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:115px;background:#080e1c;border:1px solid var(--border);border-radius:8px;">${bands}<text x="5" y="16" fill="#8ea2c2" font-size="10" font-family="monospace">${fmtPx(hi)}</text><text x="5" y="${H - 6}" fill="#8ea2c2" font-size="10" font-family="monospace">${fmtPx(lo)}</text><polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${poly}"/></svg>
-      <div style="display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:4px;"><span>■ Dark: NYSE Open</span><span style="color:#38bdf8">■ Subtle: Weeknight</span><span style="color:#a78bfa">■ Violet: Weekend</span></div>`;
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);margin-bottom:5px;font-family:var(--mono);">
+        <span>Elapsed: <b style="color:var(--text)">${elapsedDays}d hourly</b> (${pts.length} pts) · Range: ${fmtPx(lo)}–${fmtPx(hi)}</span>
+        <span style="color:${netChg >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:700;">${netChg >= 0 ? '+' : ''}${netChg.toFixed(2)}% (${fmtPx(firstPx)} → ${fmtPx(lastPx)})</span>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:152px;background:#080e1c;border:1px solid var(--border);border-radius:8px;display:block;">
+        <defs><linearGradient id="sess_g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0.01"/></linearGradient></defs>
+        ${bands}
+        <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="rgba(142,162,194,0.16)" stroke-dasharray="3,3"/>
+        <line x1="${padL}" y1="${(padT + plotH / 2).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH / 2).toFixed(1)}" stroke="rgba(142,162,194,0.16)" stroke-dasharray="3,3"/>
+        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="rgba(142,162,194,0.22)"/>
+        <polygon fill="url(#sess_g)" points="${area}"/>
+        <polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${coords.join(' ')}"/>
+        <circle cx="${xAt(hiIdx).toFixed(1)}" cy="${yAt(hi).toFixed(1)}" r="3.2" fill="#34d399"/>
+        <circle cx="${xAt(loIdx).toFixed(1)}" cy="${yAt(lo).toFixed(1)}" r="3.2" fill="#f87171"/>
+        <circle cx="${xAt(pts.length - 1).toFixed(1)}" cy="${yAt(lastPx).toFixed(1)}" r="3.2" fill="#38bdf8"/>
+        <text x="5" y="${padT + 4}" fill="#34d399" font-size="9.5" font-family="monospace">${fmtPx(hi)}</text>
+        <text x="5" y="${(padT + plotH / 2 + 3).toFixed(1)}" fill="#8ea2c2" font-size="9.5" font-family="monospace">${fmtPx(mid)}</text>
+        <text x="5" y="${padT + plotH + 2}" fill="#f87171" font-size="9.5" font-family="monospace">${fmtPx(lo)}</text>
+        ${xTicks}
+      </svg>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:5px;">
+        <span>■ Dark: NYSE Open</span>
+        <span style="color:#38bdf8">■ Subtle: Weeknight</span>
+        <span style="color:#a78bfa">■ Violet: Weekend</span>
+        <span style="color:#34d399">● High</span>
+        <span style="color:#f87171">● Low</span>
+        <span style="color:#38bdf8">● Latest</span>
+      </div>`;
   }
   const wks = d.weekend_windows || [];
   document.getElementById('weekend-table').innerHTML = wks.length
